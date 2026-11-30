@@ -40,6 +40,21 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 14px 150px; }
 
 /* בחירת טעם */
 .flavors { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 6px; }
+.fcols { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; align-items: start; }
+.fcol { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 8px; min-width: 0; }
+.fcol h4 { margin: 0 2px 8px; font-size: 14px; font-weight: 800; color: var(--accent); display: flex; gap: 6px; align-items: baseline; }
+.fcol h4 small { font-weight: 700; color: var(--muted); font-size: 12.5px; }
+.fcol.meh h4 { color: #8a6d16; } .fcol.no h4 { color: var(--muted); }
+.fcol .flavors { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 0; }
+.fcol .flavors button { height: auto; min-height: 40px; padding: 7px 10px; border-radius: 12px; white-space: normal; text-align: start; line-height: 1.25; font-size: 15px; overflow-wrap: anywhere; }
+.fcol.no .flavors button:not([aria-pressed="true"]) { color: var(--muted); background: var(--surface-2); }
+.fcol .empty { color: var(--muted); font-size: 13px; padding: 4px 2px; }
+.verdict { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 10px 2px 0; font-size: 14px; color: var(--muted); font-weight: 700; }
+.verdict button { height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 14px; }
+.verdict button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.verdict button[data-v="meh"][aria-pressed="true"] { background: #e4c679; border-color: #e4c679; color: #3a3f3b; }
+.verdict button[data-v="no"][aria-pressed="true"] { background: #7a7a7a; border-color: #7a7a7a; }
+@media (max-width: 420px) { .fcols { grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; } .fcol { padding: 6px; } .fcol .flavors button { font-size: 14px; padding: 6px 8px; } }
 .flavors::-webkit-scrollbar { display: none; }
 .flavors button { flex: none; height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; white-space: nowrap; }
 .flavors button.newf { border-style: dashed; border-color: var(--accent-mid); color: var(--accent); font-weight: 700; }
@@ -225,7 +240,12 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 <nav class="vtabs" id="vtabs"><button type="button" data-view="lab" aria-pressed="true">מתכונים</button><button type="button" data-view="plan" aria-pressed="false">לו״ז</button></nav>
 <main id="labMain">
   <div class="label">על איזה טעם עובדים?</div>
-  <div class="flavors" id="flavors"></div>
+  <div class="fcols" id="flavors">
+    <div class="fcol dev"><h4>בפיתוח <small id="cnt-dev"></small></h4><div class="flavors" id="fl-dev"></div></div>
+    <div class="fcol meh"><h4>טובים, לא מספיק <small id="cnt-meh"></small></h4><div class="flavors" id="fl-meh"></div></div>
+    <div class="fcol no"><h4>לא <small id="cnt-no"></small></h4><div class="flavors" id="fl-no"></div></div>
+  </div>
+  <div class="verdict" id="verdict"><span id="verdictName"></span><button type="button" data-v="">בפיתוח</button><button type="button" data-v="meh">טוב, לא מספיק</button><button type="button" data-v="no">לא</button></div>
 
   <div class="label" id="verLabel">שלוש גרסאות. לוחצים על גרסה כדי לראות ולשנות אותה</div>
   <div class="versions" id="versions"></div>
@@ -317,7 +337,7 @@ const Backend = window.MockBackend || (API ? {
     .api(BOOT.k, action, payload))
 });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-const stateOf = f => ({ round: f.round, cups: f.cups, stage: f.stage || "dev", winner: f.winner == null ? null : f.winner, doneAt: f.doneAt || "", versions: f.versions, concl: f.concl || "" });
+const stateOf = f => ({ round: f.round, cups: f.cups, stage: f.stage || "dev", winner: f.winner == null ? null : f.winner, doneAt: f.doneAt || "", versions: f.versions, concl: f.concl || "", verdict: f.verdict || "" });
 const synced = {}, timers = {}, busy = {};
 let failed = false;
 function showSync() {
@@ -377,7 +397,7 @@ function showUndo() { $("undoBtn").disabled = !S || !(undo[S.flavor] || []).leng
 $("undoBtn").onclick = () => {
   const n = S.flavor, st = (undo[n] || []).pop(); if (!st) return;
   const f = cur(), s = JSON.parse(st);
-  Object.assign(f, { round: s.round, cups: s.cups, stage: s.stage, winner: s.winner, doneAt: s.doneAt, versions: s.versions, concl: s.concl || "" });
+  Object.assign(f, { round: s.round, cups: s.cups, stage: s.stage, winner: s.winner, doneAt: s.doneAt, versions: s.versions, concl: s.concl || "", verdict: s.verdict || "" });
   lastSnap[n] = st; lastAt[n] = 0;
   S.version = Math.min(S.version, f.versions.length - 1);
   closeSheet(); save(); render(); toast("השינוי האחרון בוטל");
@@ -427,14 +447,22 @@ function render() {
     };
   }
   $("unitG").textContent = SEED.unit;
-  $("flavors").innerHTML = "";
+  const cols = { "": $("fl-dev"), meh: $("fl-meh"), no: $("fl-no") }, cnt = { "": 0, meh: 0, no: 0 };
+  Object.values(cols).forEach(c => c.innerHTML = "");
   for (const name of Object.keys(S.flavors)) {
     const b = document.createElement("button"); b.textContent = name; b.setAttribute("aria-pressed", name === S.flavor);
     const stg = S.flavors[name].stage; if (stg === "cutter" || stg === "done") { const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = stg === "done" ? "✓" : "קאטר"; b.append(tg); }
     b.onclick = () => { S.flavor = name; S.version = 0; save(); render(); };
-    $("flavors").append(b);
+    const vd = cols[S.flavors[name].verdict] ? S.flavors[name].verdict || "" : "";
+    cols[vd].append(b); cnt[vd]++;
   }
-  const nb = document.createElement("button"); nb.textContent = "+ טעם חדש"; nb.className = "newf"; nb.onclick = newFlavor; $("flavors").append(nb);
+  const nb = document.createElement("button"); nb.textContent = "+ טעם חדש"; nb.className = "newf"; nb.onclick = newFlavor; cols[""].append(nb);
+  for (const [k, id] of [["", "dev"], ["meh", "meh"], ["no", "no"]]) {
+    $("cnt-" + id).textContent = cnt[k] ? "(" + cnt[k] + ")" : "";
+    if (!cnt[k] && k) cols[k].innerHTML = '<div class="empty">' + (k === "meh" ? "מסמנים טעם שטעמנו ולא מספיק טוב" : "מסמנים טעם שלא יצא טוב") + "</div>";
+  }
+  $("verdictName").textContent = S.flavor + ":";
+  [...$("verdict").querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x.dataset.v === (f.verdict || "")));
   $("versions").innerHTML = "";
   f.versions.forEach((x, i) => {
     const b = document.createElement("button"); b.setAttribute("aria-pressed", i === S.version); if (f.winner === i) b.className = "win";
@@ -521,6 +549,12 @@ $("nick").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("nic
 $("nick").onchange = render;
 $("note").oninput = () => { ver().note = $("note").value; save(); };
 $("concl").oninput = () => { cur().concl = $("concl").value; save(); };
+$("verdict").onclick = e => {
+  const b = e.target.closest("[data-v]"); if (!b) return;
+  const f = cur(), v = b.dataset.v; if ((f.verdict || "") === v) return;
+  f.verdict = v; save(); render();
+  toast(S.flavor + (v === "meh" ? " עבר ל\"טובים, לא מספיק\"" : v === "no" ? " עבר ל\"לא\"" : " חזר לפיתוח") + ". אפשר לבטל ב-↶");
+};
 
 $("histBtn").onclick = () => {
   const f = cur(), dev = (f.stage || "dev") === "dev";
