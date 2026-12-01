@@ -228,6 +228,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .sheet .fld { display: block; font-size: 13px; color: var(--muted); font-weight: 700; margin: 10px 2px 4px; }
 .sheet input[type="date"], .sheet select, .sheet input.txt { width: 100%; height: 48px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; background: #fff; }
 .sheet textarea.txt { display: block; width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; font: inherit; resize: vertical; }
+.sheet .golab { width: 100%; margin: 2px 0 6px; }
 .kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .kinds button { height: 44px; border-radius: 10px; border: 2px solid var(--k); background: var(--k-bg); font-weight: 700; font-size: 14px; color: #4d4d4d; }
 .kinds button[aria-pressed="true"] { background: var(--k); color: #fff; } .kinds button.k-taste[aria-pressed="true"] { color: #4d4d4d; }
@@ -843,6 +844,7 @@ function openPlanItem(it, date, flavor) {
   it = it || { date: date || todayS(), flavor: flavor || S.flavor || Object.keys(S.flavors)[0] || "", kind: "פיתוח", note: "", done: false };
   const names = Object.keys(S.flavors); if (it.flavor && !names.includes(it.flavor)) names.push(it.flavor);
   openSheet(`<h3>${isNew ? "הוספה ללו״ז" : "עריכה בלו״ז"}</h3>
+    ${isNew ? "" : '<button type="button" class="btn primary golab" id="pGoLab"></button>'}
     <label class="fld" for="pDate">תאריך</label><input type="date" id="pDate" value="${esc(it.date)}">
     <label class="fld" for="pFlavor">טעם</label><select id="pFlavor">${names.map(n => `<option${n === it.flavor ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
     <div class="fld">מה עושים</div><div class="kinds" id="pKinds">${Object.keys(KIND).map(k => `<button type="button" class="k-${KIND[k]}" data-kind="${k}" aria-pressed="${k === it.kind}">${k}</button>`).join("")}</div>
@@ -852,6 +854,12 @@ function openPlanItem(it, date, flavor) {
   let kind = it.kind;
   $("pKinds").onclick = e => { const b = e.target.closest("[data-kind]"); if (!b) return; kind = b.dataset.kind; [...$("pKinds").children].forEach(x => x.setAttribute("aria-pressed", x === b)); };
   $("pCancel").onclick = closeSheet;
+  /* מעבר ישר למתכון של הטעם, בלי לחזור ללשונית "מתכונים" ולחפש אותו */
+  if ($("pGoLab")) {
+    const goLab = () => { const n = $("pFlavor").value, ok = !!S.flavors[n]; $("pGoLab").hidden = !ok; $("pGoLab").textContent = "פתיחת המתכון של " + n + " ←"; };
+    $("pFlavor").addEventListener("change", goLab); goLab();
+    $("pGoLab").onclick = () => { const n = $("pFlavor").value; if (!S.flavors[n]) return; closeSheet(); S.flavor = n; S.version = 0; setView("lab"); save(); };
+  }
   $("pSave").onclick = () => {
     const b = $("pSave"), d = $("pDate").value;
     if (!d) { toast("חסר תאריך"); return; }
