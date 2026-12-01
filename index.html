@@ -229,6 +229,8 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .sheet input[type="date"], .sheet select, .sheet input.txt { width: 100%; height: 48px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; background: #fff; }
 .sheet textarea.txt { display: block; width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; font: inherit; resize: vertical; }
 .sheet .golab { width: 100%; margin: 2px 0 6px; }
+.sched { display: block; width: 100%; margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; border: 1.5px dashed var(--accent-mid); background: var(--surface); color: var(--accent); font-weight: 800; font-size: 15px; text-align: center; }
+.sched small { display: block; font-weight: 600; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .kinds button { height: 44px; border-radius: 10px; border: 2px solid var(--k); background: var(--k-bg); font-weight: 700; font-size: 14px; color: #4d4d4d; }
 .kinds button[aria-pressed="true"] { background: var(--k); color: #fff; } .kinds button.k-taste[aria-pressed="true"] { color: #4d4d4d; }
@@ -253,6 +255,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
     <div class="fcol no"><h4>לא <small id="cnt-no"></small></h4><div class="flavors" id="fl-no"></div></div>
   </div>
   <div class="verdict" id="verdict"><span id="verdictName"></span><button type="button" data-v="">בפיתוח</button><button type="button" data-v="meh">טוב, לא מספיק</button><button type="button" data-v="no">לא</button></div>
+  <button type="button" class="sched" id="schedBtn"></button>
 
   <div class="label" id="verLabel">שלוש גרסאות. לוחצים על גרסה כדי לראות ולשנות אותה</div>
   <div class="versions" id="versions"></div>
@@ -483,6 +486,8 @@ function render() {
   $("noteLabel").textContent = dev ? "טעימה של גרסה " + LETTERS[S.version] : "איך יצא בקאטר";
   $("conclLabel").textContent = dev ? "מסקנת סבב " + f.round + " (על כל הגרסאות)" : "מסקנת הקאטר";
   $("concl").value = f.concl || "";
+  { const nx = (S.plan || []).filter(x => x.flavor === S.flavor && !x.done && x.date >= todayS()).sort((a, b) => a.date.localeCompare(b.date))[0];
+    $("schedBtn").innerHTML = "📅 לשבץ את " + esc(S.flavor) + " בלו״ז" + (nx ? `<small>הבא בלו״ז: ${DAYS_HE[dayOf(nx.date).getDay()]} ${dm(nx.date)} · ${esc(nx.kind)}</small>` : "<small>אין לו עדיין תאריך בלו״ז</small>"); }
   $("histBtn").textContent = f.history.length ? `היסטוריה של ${S.flavor} (${f.history.length} ${f.history.length === 1 ? "סבב קודם" : "סבבים קודמים"})` : "עוד אין היסטוריה לטעם הזה";
   $("histBtn").disabled = !f.history.length; $("histBtn").style.opacity = f.history.length ? 1 : .55;
   $("cups").textContent = f.cups;
@@ -556,6 +561,8 @@ $("nick").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("nic
 $("nick").onchange = render;
 $("note").oninput = () => { ver().note = $("note").value; save(); };
 $("concl").oninput = () => { cur().concl = $("concl").value; save(); };
+/* שיבוץ הטעם הפתוח בלו"ז בלי לעבור מסך: אותו חלון של הלו"ז, עם הטעם כבר בחור */
+$("schedBtn").onclick = () => openPlanItem(null, todayS(), S.flavor);
 $("verdict").onclick = e => {
   const b = e.target.closest("[data-v]"); if (!b) return;
   const f = cur(), v = b.dataset.v; if ((f.verdict || "") === v) return;
@@ -865,7 +872,7 @@ function openPlanItem(it, date, flavor) {
     if (!d) { toast("חסר תאריך"); return; }
     b.disabled = true;
     Backend.call("savePlan", { id: it.id || "", date: d, flavor: $("pFlavor").value, kind, note: $("pNote").value.trim(), done: $("pDone").checked })
-      .then(r => { S.plan = r.plan; closeSheet(); renderPlan(); toast(isNew ? "נוסף ללו״ז" : "נשמר"); })
+      .then(r => { S.plan = r.plan; closeSheet(); renderPlan(); toast(isNew ? "נוסף ללו״ז ל-" + DAYS_HE[dayOf(d).getDay()] + " " + dm(d) : "נשמר"); if (VIEW === "lab") render(); })
       .catch(e => { b.disabled = false; toast(e.message); });
   };
   if ($("pDel")) $("pDel").onclick = () => {
