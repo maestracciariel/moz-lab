@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOZ ייצור</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
+<style>
+/* העיצוב לפי מערכת ההזמנות, מתכנן הביקורים ודשבורד פיתוח הטעמים. דף 1: מחירון וחומרי גלם. דף 2: מתכונים. דף 3: אספקות. דף 4: תכנון הייצור. דף 5: ספירות. דף 6: מלאי וחוסרים. דף 7: הזמנות. דף 8: עבודה יומית והדפסות. מפרט: cto/specs/010. */
+:root {
+  /* הצבעים לפי design/MOZ-DESIGN.md (מדריך הצבעים של MOZ). הגוון של מערכת הייצור: משפחת החציל, על הרקע הוורוד שלה (אריאל, 25/11/2026).
+     26/11: אריאל ביקש כפתורים בהירים יותר. הכפתורים והלשוניות בגוון "אסאי" מהמדריך (#8c5470), וטקסט מודגש בגוון הכהה ממנו (#733b49). */
+  --ink: #4d4d4d; --muted: #7a7a7a; --surface: #ffffff;
+  --accent: #8c5470; --accent-mid: #c89cb1; --accent-light: #cea8b7; --bg: #f0d6dc;
+  --warn-ink: #b13943; --warn-bg: #fbe3e2; --danger: #b13943; --gold: #e4c679;
+  --accent-strong: #733b49;
+  --accent-soft: color-mix(in srgb, var(--accent-light) 38%, #fff);
+  --surface-2: color-mix(in srgb, var(--accent-light) 16%, #fff);
+  --line: color-mix(in srgb, var(--accent-mid) 42%, #fff);
+  --shadow-sm: 0 1px 2px rgba(77, 77, 77, .08), 0 1px 3px rgba(77, 77, 77, .06);
+  --shadow-lg: 0 12px 32px rgba(77, 77, 77, .18), 0 2px 6px rgba(77, 77, 77, .08);
+  --font-body: "Rubik", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --radius: 14px; color-scheme: light;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16.5px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+header.top { background: var(--surface); box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
+header.top .bar { display: flex; align-items: center; gap: 10px; max-width: 980px; margin: 0 auto; padding: 10px 16px 8px; }
+/* הלוגו נצבע בגוון המוביל: הקובץ משמש כמסכה */
+.logo { width: 91px; height: 28px; flex: none; background: var(--accent); -webkit-mask: url(data:image/png;base64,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) center / contain no-repeat; mask: url(data:image/png;base64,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) center / contain no-repeat; }
+header.top .t { flex: 1; min-width: 0; font-weight: 800; color: var(--accent); font-size: 16px; white-space: nowrap; }
+header.top .t small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.15; }
+header.top .t small.bad { color: var(--danger); }
+.tabs { display: flex; gap: 6px; overflow-x: auto; max-width: 980px; margin: 0 auto; padding: 0 12px 8px; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; height: 36px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.tabs button[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 800; }
+.tabs button:disabled { color: #a6a6a6; border-style: dashed; cursor: default; }
+
+main { max-width: 980px; margin: 0 auto; padding: 14px 14px 96px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { background: var(--surface); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow-sm); border: 2px solid transparent; text-align: start; min-width: 0; }
+.tile b { display: block; font-size: 24px; font-weight: 800; color: var(--accent-strong); line-height: 1.15; }
+.tile span { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.tile.warn b { color: var(--warn-ink); }
+button.tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+.tools { display: flex; gap: 8px; margin-top: 12px; }
+.tools input { flex: 1; min-width: 0; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--surface); }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; height: 36px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 800; }
+.count { color: var(--muted); font-size: 13px; font-weight: 600; margin: 8px 2px 6px; }
+
+.list { display: grid; gap: 6px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; text-align: start; border: 0;
+  background: var(--surface); border-radius: 12px; padding: 11px 14px; box-shadow: var(--shadow-sm); }
+.row:active { background: var(--accent-soft); }
+.row .name { font-weight: 700; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .sub { grid-column: 1; color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .price { grid-row: 1 / span 2; grid-column: 2; text-align: end; font-weight: 800; font-size: 20px; color: var(--accent-strong); white-space: nowrap; }
+.row .price small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.row .price.none { color: var(--warn-ink); font-size: 15px; }
+.row.off { opacity: .55; }
+.badge { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-inline-start: 6px; vertical-align: 2px; background: var(--surface-2); color: var(--muted); }
+.badge.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+
+.fab { position: fixed; inset-inline-end: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 25; height: 52px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--accent); color: #fff; font-weight: 800; box-shadow: var(--shadow-lg); }
+
+/* חלון פרטים */
+.scrim { position: fixed; inset: 0; background: rgba(77, 77, 77, .5); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; overflow-x: hidden; min-width: 0; border-radius: 22px 22px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 700px) { .scrim { align-items: center; } .sheet { border-radius: 22px; } }
+.sheet h3 { margin: 0; font-size: 21px; color: var(--accent); }
+.sheet .hd { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
+.sheet .hd div { flex: 1; min-width: 0; }
+.sheet .hd small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.x { width: 40px; height: 40px; border: 0; border-radius: 999px; background: var(--surface); font-size: 20px; color: var(--muted); flex: none; }
+.card { min-width: 0; background: var(--surface); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-sm); margin-top: 10px; }
+.card h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .03em; }
+.big { display: flex; align-items: baseline; gap: 8px; }
+.big b { font-size: 32px; font-weight: 800; color: var(--accent-strong); }
+.big span { color: var(--muted); font-weight: 600; font-size: 14px; }
+.why { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.alert { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 9px 12px; font-weight: 600; font-size: 14.5px; margin-top: 10px; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 15px; }
+.kv span { color: var(--muted); } .kv b { font-weight: 700; text-align: end; }
+.f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 10px; min-width: 0; }
+.f:first-of-type { margin-top: 0; }
+.f > span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.f input, .f select, .f textarea { width: 100%; min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; background: #fff; }
+.f textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+.f input.n { direction: ltr; text-align: center; font-weight: 800; font-size: 18px; }
+.f input:disabled, .f select:disabled, .f textarea:disabled { background: var(--surface-2); color: var(--ink); opacity: 1; -webkit-text-fill-color: var(--ink); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.two .f { margin-top: 10px; }
+.sw { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-weight: 600; font-size: 15px; }
+.sw input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.sw small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+table.rec { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+table.rec th { text-align: start; color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 2px 4px 6px; }
+table.rec td { padding: 7px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+table.rec td:last-child { white-space: normal; color: var(--muted); }
+.btns { display: flex; gap: 8px; margin-top: 14px; position: sticky; bottom: -18px; background: var(--bg); padding: 10px 0 4px; }
+.btn { flex: 1; height: 50px; border-radius: 12px; border: 0; background: var(--surface); font-weight: 700; box-shadow: var(--shadow-sm); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; }
+details.more { margin-top: 10px; }
+details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); padding: 6px 2px; }
+.toast { position: fixed; inset-inline: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 60; margin: 0 auto; max-width: 420px; background: var(--ink); color: #fff;
+  border-radius: 12px; padding: 12px 16px; text-align: center; font-weight: 600; box-shadow: var(--shadow-lg); }
+.toast.bad { background: var(--danger); }
+.foot { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 18px; }
+/* דף האספקות */
+.dhead { font-size: 13px; font-weight: 700; color: var(--accent-strong); margin: 12px 4px 2px; }
+.dhead:first-child { margin-top: 4px; }
+.row .price.out { color: var(--muted); font-size: 15px; }
+.typ { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-radius: 12px; padding: 4px; margin-top: 10px; box-shadow: var(--shadow-sm); }
+.typ button { height: 42px; border: 0; background: none; border-radius: 9px; font-weight: 700; }
+.typ button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.typ button:disabled { opacity: .6; }
+.btn.del { flex: 0 0 auto; padding: 0 14px; color: var(--warn-ink); }
+.btn.del.sure { background: var(--warn-ink); color: #fff; }
+.btn.more { flex: 1.3; }
+/* דף תכנון הייצור */
+.wnav { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 12px; }
+.wnav button { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700; font-size: 14px; color: var(--accent); }
+.wnav .wl { text-align: center; font-weight: 800; font-size: 17px; color: var(--accent-strong); }
+.wnav .wl small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.row.rest { background: transparent; box-shadow: none; border: 1.5px dashed var(--line); padding-block: 8px; }
+.row.rest .name { font-weight: 600; color: var(--muted); font-size: 15px; }
+.row .price.cnt { font-size: 19px; }
+.row.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pl { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.pl:first-child { border-top: 0; }
+.pl b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl.on b { font-weight: 800; color: var(--accent); }
+.pl input { width: 84px; height: 42px; text-align: center; direction: ltr; font-weight: 800; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.pl input:disabled { background: var(--surface-2); -webkit-text-fill-color: var(--ink); opacity: 1; }
+.pl .q { height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12.5px; color: var(--accent); }
+.need { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14.5px; }
+.need b { font-weight: 700; text-align: end; }
+.sec { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 4px 6px; }
+/* דף ההזמנות */
+.range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
+.range label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); font-weight: 600; min-width: 0; }
+.range input, .range select { width: 100%; min-width: 0; height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 8px; background: var(--surface); }
+.row.wrap .sub { white-space: normal; line-height: 1.35; }
+.osup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -2px 4px 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.osup select { flex: 1; min-width: 0; height: 36px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: var(--surface); font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.copy { width: 100%; height: 46px; margin-top: 10px; border-radius: 12px; border: 1.5px dashed var(--accent-mid); background: none; color: var(--accent-strong); font-weight: 700; }
+.shead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 13.5px; font-weight: 800; color: var(--accent-strong); margin: 14px 4px 2px; }
+.shead span { font-weight: 600; color: var(--muted); font-size: 12.5px; }
+/* דף העבודה היומית */
+.dw-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.dw-nav label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); font-weight: 600; min-width: 0; }
+.dw-nav input { width: 100%; min-width: 0; height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 8px; background: var(--surface); font-weight: 700; }
+.dw-nav button { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700; font-size: 14px; color: var(--accent); }
+.dw-nav button:disabled { color: #c4c4c4; }
+.dw-s { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dw-s:first-of-type { border-top: 0; }
+.dw-s b { font-size: 18px; } .dw-s .u { font-weight: 800; font-size: 18px; color: var(--accent-strong); white-space: nowrap; }
+.dw-s small { grid-column: 1 / -1; color: var(--muted); font-size: 13.5px; }
+.dw-alert { background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--radius); padding: 10px 14px; margin-top: 10px; font-weight: 600; font-size: 14.5px; }
+.dw-note { background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius); padding: 10px 14px; margin-top: 10px; font-weight: 600; font-size: 14.5px; }
+.dw-l { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; background: var(--surface); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow-sm); cursor: pointer; }
+.dw-l input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.dw-l .nm { font-weight: 700; font-size: 17px; min-width: 0; } .dw-l .nm small { font-weight: 600; color: var(--muted); font-size: 13.5px; }
+.dw-l .q { text-align: end; font-weight: 800; font-size: 19px; color: var(--accent-strong); white-space: nowrap; }
+.dw-l .q small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.dw-l .nt { grid-column: 2 / -1; color: var(--muted); font-size: 13px; }
+.dw-l.done { opacity: .5; } .dw-l.done .nm { text-decoration: line-through; }
+.dw-l.plain { grid-template-columns: minmax(0, 1fr) auto; cursor: default; } .dw-l.plain .nt { grid-column: 1 / -1; }
+.dw-none { color: var(--muted); font-size: 14px; padding: 4px 4px 0; }
+.dw-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.dw-acts button { height: 46px; border-radius: 12px; border: 0; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700; font-size: 14.5px; color: var(--accent-strong); }
+.dw-acts button.main { background: var(--accent); color: #fff; grid-column: 1 / -1; }
+.dw-acts button.msg { background: none; box-shadow: none; border: 1.5px dashed var(--accent-mid); }
+/* תצוגת הדפסה: דף לבן שנראה על המסך כמו על הנייר. בהדפסה מודפס רק הוא. */
+#printView { position: fixed; inset: 0; z-index: 60; background: #e6e6e6; overflow: auto; }
+#printView .pbar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: var(--surface); box-shadow: var(--shadow-sm); }
+#printView .pbar button { height: 44px; padding: 0 22px; border-radius: 12px; border: 0; font-weight: 700; background: var(--surface-2); }
+#printView .pbar button.primary { background: var(--accent); color: #fff; }
+#printView .pbar span { color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.paper { background: #fff; color: #000; max-width: 820px; margin: 14px auto; padding: 26px 30px; box-shadow: var(--shadow-lg); font-size: 15px; line-height: 1.35; }
+.paper h1 { font-size: 23px; margin: 0; } .paper .pd { font-size: 17px; font-weight: 700; margin: 2px 0 10px; }
+.paper h2 { font-size: 17px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #000; }
+.paper table { width: 100%; border-collapse: collapse; }
+.paper th, .paper td { border: 1px solid #555; padding: 6px 8px; text-align: start; vertical-align: top; }
+.paper th { background: #ececec; font-size: 13px; }
+.paper td.bx { width: 34px; text-align: center; font-size: 21px; line-height: 1; }
+.paper td.q { font-weight: 800; white-space: nowrap; font-size: 16.5px; }
+.paper td.c, .paper th.c { text-align: center; white-space: nowrap; }
+.paper td.sm { font-size: 13px; }
+.paper .pwarn { border: 2px solid #000; padding: 8px 10px; font-weight: 700; margin: 10px 0 0; }
+.paper .pnone { padding: 6px 0; }
+.paper .pfoot { margin-top: 16px; font-size: 13px; }
+@media screen and (max-width: 600px) { .paper { margin: 8px; padding: 14px 10px; font-size: 13px; overflow-x: auto; } .paper h1 { font-size: 19px; } .paper th, .paper td { padding: 5px 5px; } .paper td.q { font-size: 14px; white-space: normal; } #printView .pbar span { display: none; } }
+@media print {
+  @page { size: A4; margin: 13mm; }
+  body { background: #fff; }
+  body > *:not(#printView) { display: none !important; }
+  #printView { position: static; background: #fff; overflow: visible; }
+  #printView .pbar { display: none; }
+  .paper { box-shadow: none; margin: 0; max-width: none; padding: 0; }
+  .paper + .paper { break-before: page; }
+  .paper table, .paper tr { break-inside: avoid; }
+}
+/* דף המלאי והחוסרים */
+.row .price.kg { font-size: 19px; }
+.row .price.kg.zero { color: var(--muted); font-weight: 600; }
+table.day { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.day th { text-align: center; color: var(--muted); font-weight: 600; font-size: 12px; padding: 2px 4px 6px; position: sticky; top: 0; background: var(--surface); }
+table.day td { padding: 6px 4px; border-top: 1px solid var(--line); text-align: center; white-space: nowrap; direction: ltr; }
+table.day td:first-child, table.day th:first-child { text-align: right; direction: rtl; }
+table.day td.z { color: #b9b9b9; }
+table.day tr.today td { background: var(--accent-soft); font-weight: 700; }
+table.day tr.short td { background: var(--warn-bg); }
+table.day tr.short td:last-child { color: var(--warn-ink); font-weight: 800; }
+table.day td.in { color: #506954; font-weight: 700; }
+/* דף הספירות */
+.row .price.gap { font-size: 16px; }
+.row .price.gap.less { color: var(--warn-ink); }
+.row .price.gap.more { color: #506954; }
+.row .price.gap.flat { color: var(--muted); font-weight: 600; font-size: 14px; }
+.cl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.cl:first-child { border-top: 0; }
+.cl b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+.cl.on b { font-weight: 800; color: var(--accent); }
+.cl input { width: 92px; height: 42px; text-align: center; direction: ltr; font-weight: 800; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+/* תובנות */
+.ins { display: grid; gap: 8px; }
+.ins .it { background: var(--surface); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow-sm); border-inline-start: 5px solid var(--accent-mid); font-size: 15px; }
+.ins .it b { font-weight: 800; }
+.ins .it.hi { border-inline-start-color: var(--warn-ink); }
+.ins .it.lo { border-inline-start-color: #506954; }
+.ins .it small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.tag.hi { background: var(--warn-bg); color: var(--warn-ink); }
+.tag.lo { background: #e2fbeb; color: #506954; }
+/* יומן חודשי */
+#pSeg { grid-template-columns: repeat(3, 1fr); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal .dow { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 0 4px; }
+.cal button, .cal .pad { min-height: 74px; border-radius: 10px; }
+.cal button { border: 0; background: var(--surface); box-shadow: var(--shadow-sm); padding: 5px 3px; text-align: start; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.cal button.none { background: transparent; box-shadow: none; border: 1.5px dashed var(--line); }
+.cal button.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal .dn { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.cal .du { font-size: 12.5px; letter-spacing: -.2px; font-weight: 800; color: var(--accent); direction: ltr; text-align: right; line-height: 1.15; }
+.cal .dr { font-size: 11px; line-height: 1.25; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal .da { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal .da.bad { color: var(--warn-ink); font-weight: 700; }
+@media (min-width: 700px) { .cal { gap: 6px; } .cal button, .cal .pad { min-height: 104px; } .cal button { padding: 8px; } .cal .du { font-size: 19px; } .cal .dr { font-size: 13px; } .cal .da { font-size: 12px; } .cal .dn { font-size: 13.5px; } }
+/* השוואה בין חודשים */
+.cmpwrap { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.cmp { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14.5px; }
+/* כותרת החודש והמספרים שמתחתיה מיושרים לאותו צד. text-align: end לא מתאים כאן, כי המספרים כתובים משמאל לימין והכותרות מימין לשמאל. */
+table.cmp th, table.cmp td { padding: 9px 12px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); }
+table.cmp th { font-size: 12.5px; color: var(--muted); font-weight: 700; background: var(--surface-2); position: sticky; top: 0; }
+table.cmp th:first-child, table.cmp td:first-child { text-align: right; position: sticky; inset-inline-start: 0; background: var(--surface); font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; box-shadow: -1px 0 0 var(--line); }
+table.cmp th:first-child { background: var(--surface-2); z-index: 1; }
+table.cmp td.z { color: #b9b9b9; }
+table.cmp td.t, table.cmp th.t { font-weight: 800; color: var(--accent); }
+table.cmp tr.sum td { background: var(--accent-soft); font-weight: 800; border-bottom: 2px solid var(--line); }
+table.cmp tr.sum td:first-child { background: var(--accent-soft); }
+table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; font-weight: 700; color: var(--accent); }
+/* דף המתכונים */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; background: var(--surface); border-radius: 12px; padding: 4px; margin-top: 12px; box-shadow: var(--shadow-sm); }
+.seg button { height: 40px; border: 0; background: none; border-radius: 9px; font-weight: 700; font-size: 15px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.ln { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.ln:first-child { border-top: 0; }
+.ln .lm b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln .lm small { display: block; color: var(--muted); font-size: 12.5px; }
+.ln .lm small.bad { color: var(--warn-ink); font-weight: 600; }
+.ln .lp { display: flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 700; }
+.ln .lp input { width: 76px; height: 44px; text-align: center; direction: ltr; font-weight: 800; font-size: 17px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.ln .lp input:disabled { background: var(--surface-2); -webkit-text-fill-color: var(--ink); opacity: 1; }
+.ln .rm { width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; }
+.ln .lnote { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; background: var(--surface-2); border-radius: 8px; padding: 5px 9px; }
+.tot { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; border-top: 2px solid var(--line); margin-top: 4px; padding-top: 10px; font-weight: 700; }
+.tot .bad { color: var(--warn-ink); }
+.addln { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; }
+.addln select { min-width: 0; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 10px; background: #fff; }
+.addln button { height: 46px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--accent); font-weight: 800; }
+.mode { display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+.mode button { height: 34px; padding: 0 16px; border: 0; background: none; border-radius: 8px; font-weight: 700; font-size: 14px; }
+.mode button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.units { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.units input { width: 84px; height: 38px; text-align: center; direction: ltr; font-weight: 800; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.units button { height: 32px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 13px; }
+@media (max-width: 420px) { .tile b { font-size: 21px; } #dSum, #dKg, #sValue { font-size: 18px; line-height: 1.4; } .tile { padding: 9px 10px; } header.top .bar { padding-inline: 12px; gap: 8px; } .logo { width: 78px; height: 24px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="logo" role="img" aria-label="MOZ"></div>
+    <div class="t">ייצור<small id="sync">טוען…</small></div>
+  </div>
+  <nav class="tabs" aria-label="דפים">
+    <button data-page="prices" aria-current="page">מחירון</button>
+    <button data-page="recipes">מתכונים</button>
+    <button data-page="deliveries">אספקות</button>
+    <button data-page="plan">תכנון ייצור</button>
+    <button data-page="counts">ספירות</button>
+    <button data-page="stock">מלאי וחוסרים</button>
+    <button data-page="orders">הזמנות</button>
+    <button data-page="daily">עבודה יומית</button>
+  </nav>
+</header>
+
+<main id="pPrices">
+  <div class="tiles">
+    <div class="tile"><b id="tAll" class="num">–</b><span>חומרים במחירון</span></div>
+    <button class="tile warn" id="tWarnBtn" aria-pressed="false"><b id="tWarn" class="num">–</b><span>דורשים טיפול</span></button>
+    <div class="tile"><b id="tLast" class="num">–</b><span>אספקה אחרונה</span></div>
+  </div>
+  <div class="tools"><input id="q" type="search" placeholder="חיפוש חומר גלם" aria-label="חיפוש חומר גלם" autocomplete="off"></div>
+  <div class="chips" id="chips" role="group" aria-label="סינון"></div>
+  <div class="count" id="count"></div>
+  <div class="list" id="list"></div>
+  <div class="foot" id="foot"></div>
+</main>
+
+<main id="pRecipes" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="rActive" class="num">–</b><span>מתכונים פעילים</span></div>
+    <button class="tile warn" id="rWarnBtn" aria-pressed="false"><b id="rWarn" class="num">–</b><span>דורשים טיפול</span></button>
+    <div class="tile"><b id="rAvg" class="num">–</b><span>עלות ממוצעת ליח׳</span></div>
+  </div>
+  <div class="seg" role="group" aria-label="תצוגה"><button data-rv="recipe" aria-pressed="true">לפי מתכון</button><button data-rv="material" aria-pressed="false">לפי חומר גלם</button></div>
+  <div class="tools"><input id="rq" type="search" placeholder="חיפוש" aria-label="חיפוש" autocomplete="off"></div>
+  <div class="count" id="rCount"></div>
+  <div class="list" id="rList"></div>
+  <div class="foot" id="rFoot"></div>
+</main>
+
+<main id="pDeliveries" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="dSum" class="num">–</b><span id="dSumL">קבלות החודש</span></div>
+    <div class="tile"><b id="dKg" class="num">–</b><span>ק״ג שהתקבלו</span></div>
+    <button class="tile warn" id="dWarnBtn" aria-pressed="false"><b id="dWarn" class="num">–</b><span>דורשות טיפול</span></button>
+  </div>
+  <div class="seg" id="dSeg" role="group" aria-label="תצוגה"><button data-dv="list" aria-pressed="true">רשימת אספקות</button><button data-dv="compare" aria-pressed="false">השוואה בין חודשים</button></div>
+  <div class="tools"><input id="dq" type="search" placeholder="חיפוש חומר או ספק" aria-label="חיפוש חומר או ספק" autocomplete="off"></div>
+  <div class="chips" id="dChips" role="group" aria-label="חודש"></div>
+  <div class="count" id="dCount"></div>
+  <div class="list" id="dList"></div>
+  <div class="foot" id="dFoot"></div>
+</main>
+
+<main id="pPlan" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="pPlanned" class="num">–</b><span id="pPlannedL">יח׳ מתוכננות בשבוע</span></div>
+    <div class="tile"><b id="pActual" class="num">–</b><span>יוצרו בפועל</span></div>
+    <div class="tile"><b id="pWaste" class="num">–</b><span id="pWasteL">פחת בשבוע</span></div>
+  </div>
+  <div class="seg" id="pSeg" role="group" aria-label="תצוגה"><button data-pv="week" aria-pressed="true">שבוע</button><button data-pv="month" aria-pressed="false">חודש</button><button data-pv="summary" aria-pressed="false">סיכום</button></div>
+  <div class="wnav" id="pNav"><button id="pPrev">הקודם</button><div class="wl" id="pLabel"></div><button id="pNext">הבא</button></div>
+  <div class="count" id="pCount"></div>
+  <div class="list" id="pList"></div>
+  <div class="foot" id="pFoot"></div>
+</main>
+
+<main id="pCounts" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="cLast" class="num">–</b><span>ספירה אחרונה</span></div>
+    <button class="tile warn" id="cGapBtn" aria-pressed="false"><b id="cGaps" class="num">–</b><span>פערים בספירה האחרונה</span></button>
+    <div class="tile"><b id="cOld" class="num">–</b><span>לא נספרו שבועיים</span></div>
+  </div>
+  <div class="seg" id="cSeg" role="group" aria-label="תצוגה"><button data-cv="date" aria-pressed="true">לפי ספירה</button><button data-cv="material" aria-pressed="false">לפי חומר גלם</button></div>
+  <div class="tools"><input id="cq" type="search" placeholder="חיפוש חומר גלם" aria-label="חיפוש חומר גלם" autocomplete="off"></div>
+  <div class="chips" id="cChips" role="group" aria-label="חודש"></div>
+  <div class="count" id="cCount"></div>
+  <div class="list" id="cList"></div>
+  <div class="foot" id="cFoot"></div>
+</main>
+
+<main id="pStock" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="sValue" class="num">–</b><span>שווי המלאי, לפני מע״מ</span></div>
+    <button class="tile warn" id="sShortBtn" aria-pressed="false"><b id="sShort" class="num">–</b><span>חומרים שיחסרו בתכנון</span></button>
+    <div class="tile"><b id="sNext" class="num">–</b><span>החוסר הקרוב</span></div>
+  </div>
+  <div class="seg" id="sSeg" role="group" aria-label="תצוגה"><button data-sv="stock" aria-pressed="true">מלאי</button><button data-sv="short" aria-pressed="false">חוסרים</button></div>
+  <div class="tools"><input id="sq" type="search" placeholder="חיפוש חומר גלם" aria-label="חיפוש חומר גלם" autocomplete="off"></div>
+  <div class="chips" id="sChips" role="group" aria-label="סינון"></div>
+  <div class="count" id="sCount"></div>
+  <div class="list" id="sList"></div>
+  <div class="foot" id="sFoot"></div>
+</main>
+
+<main id="pOrders" hidden>
+  <div class="tiles">
+    <div class="tile"><b id="oCost" class="num">–</b><span>עלות משוערת, לפני מע״מ</span></div>
+    <div class="tile"><b id="oItems" class="num">–</b><span>חומרים להזמנה</span></div>
+    <div class="tile"><b id="oSup" class="num">–</b><span>ספקים</span></div>
+  </div>
+  <div class="range">
+    <label>מתאריך<input id="oFrom" type="date"></label>
+    <label>עד תאריך<input id="oTo" type="date"></label>
+    <label>מרווח ביטחון<select id="oMargin"><option value="0">בלי</option><option value="0.05">5%</option><option value="0.1">10%</option><option value="0.2">20%</option></select></label>
+  </div>
+  <div class="chips" id="oChips" role="group" aria-label="טווח מהיר"></div>
+  <div class="count" id="oCount"></div>
+  <div class="list" id="oList"></div>
+  <button class="copy" id="oCopy" hidden>העתק את רשימת ההזמנות</button>
+  <div class="foot" id="oFoot"></div>
+</main>
+
+<main id="pDaily" hidden>
+  <div class="dw-nav"><button id="wPrev">הקודם</button><label>תאריך הייצור<input id="wDate" type="date"></label><button id="wNext">הבא</button></div>
+  <div class="chips" id="wChips" role="group" aria-label="ימי ייצור קרובים"></div>
+  <div id="wBody"></div>
+  <div class="foot" id="wFoot"></div>
+</main>
+<div id="printView" hidden><div class="pbar"><button class="primary" id="pvPrint">הדפס</button><button id="pvClose">סגור</button><span id="pvTitle"></span></div><div id="pvBody"></div></div>
+
+<button class="fab" id="addBtn" hidden>+ חומר חדש</button>
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+"use strict";
+const BOOT = /*BOOT*/null/*END*/;
+const API = "https://script.google.com/macros/s/AKfycbxCfVlQqpAaFeVE0l2kU3rLQo16cXVtYrpmfAy7L0-xfYsID0fw-iXHS87X-s0k-rE3/exec";   // רק בדף הסטטי: כתובת הפריסה של Apps Script
+const $ = id => document.getElementById(id);
+const NOLINK = "אין חיבור. בודקים אינטרנט ומנסים שוב.";
+const linkKey = () => new URLSearchParams(location.hash.slice(1)).get("k") || new URLSearchParams(location.search).get("k") || "";
+/* השרת, שלוש צורות (כמו בדשבורד פיתוח הטעמים): תצוגה מקומית עם שרת מדומה, דף סטטי שפונה ל-doPost בלי עוגיות, או google.script.run. */
+const Backend = window.MockBackend || (API ? {
+  call: (action, payload) => fetch(API, { method: "POST", credentials: "omit", redirect: "follow", cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ k: linkKey(), action, payload: payload || {} }) })
+    .then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { throw new Error(NOLINK); })
+    .then(r => { if (r && r.ok) return r.data; throw new Error(r && r.message ? r.message : "אין תשובה מהשרת"); })
+} : {
+  call: (action, payload) => new Promise((res, rej) => google.script.run
+    .withSuccessHandler(r => r && r.ok ? res(r.data) : rej(new Error(r && r.message ? r.message : "אין תשובה מהשרת")))
+    .withFailureHandler(() => rej(new Error(NOLINK))).api(BOOT.k, action, payload))
+});
+
+let D = null;                                   // מה שהשרת החזיר: { user, materials, kinds, thaw, packs, unitTypes, lastDelivery }
+let filter = "all", open = null;                // open = מזהה החומר שפתוח בחלון, או "new"
+let page = "prices";                            // הדף המוצג: prices | recipes
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = v => v == null ? "" : (Math.round(v * 100) / 100).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = v => v == null ? "" : (Math.round(v * 10) / 10).toLocaleString("he-IL", { maximumFractionDigits: 1 });
+const dmy = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "";
+const owner = () => D && D.user.role === "owner";
+const FILTERS = [["all", "הכול"], ["warn", "דורש טיפול"], ["stock", "נכנס למלאי"], ["recipe", "שם במתכון"], ["resale", "שיווק הלאה"], ["pack", "פריטי אריזה"], ["other", "בלי מעקב מלאי"]];
+
+function toast(msg, bad) { const t = $("toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, bad ? 5000 : 2200); }
+function sync(txt, bad) { const el = $("sync"); el.textContent = txt; el.classList.toggle("bad", !!bad); }
+
+function adopt(r) {
+  D = r;
+  sync(D.user.name + (owner() ? "" : " · צפייה בלבד"));
+  render(); renderRecipes(); renderDeliveries(); renderPlan(); renderCounts(); renderStock();
+  $("addBtn").hidden = !owner() || page === "stock" || page === "orders" || page === "daily";
+  O = null; if (page === "orders") loadOrders();                // הנתונים השתנו: ההזמנות מחושבות מחדש
+  W = null; if (page === "daily") loadDaily();
+}
+function setPage(pg) {
+  page = pg === "recipes" || pg === "deliveries" || pg === "plan" || pg === "counts" || pg === "stock" || pg === "orders" || pg === "daily" ? pg : "prices";
+  $("pPrices").hidden = page !== "prices"; $("pRecipes").hidden = page !== "recipes"; $("pDeliveries").hidden = page !== "deliveries"; $("pPlan").hidden = page !== "plan"; $("pCounts").hidden = page !== "counts"; $("pStock").hidden = page !== "stock"; $("pOrders").hidden = page !== "orders"; $("pDaily").hidden = page !== "daily";
+  if (page === "orders") loadOrders();
+  if (page === "daily") loadDaily();
+  document.querySelectorAll(".tabs [data-page]").forEach(b => b.dataset.page === page ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  $("addBtn").textContent = page === "recipes" ? "+ מתכון חדש" : page === "deliveries" ? "+ אספקה" : page === "plan" ? "+ תכנון ליום" : page === "counts" ? "+ ספירה" : "+ חומר חדש";
+  $("addBtn").hidden = !owner() || page === "stock" || page === "orders" || page === "daily";      // בדפי המלאי, ההזמנות והעבודה היומית אין מה להוסיף: הם מחושבים
+  try { sessionStorage.setItem("moz-production-page", page); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+function match(m) {
+  const q = $("q").value.trim();
+  if (q && m.name.indexOf(q) < 0) return false;
+  if (filter === "all") return true;
+  if (filter === "warn") return m.attention;
+  return m.kind === filter;
+}
+function render() {
+  const all = D.materials, warn = all.filter(m => m.attention).length;
+  $("tAll").textContent = all.length; $("tWarn").textContent = warn; $("tLast").textContent = dmy(D.lastDelivery) || "–";
+  $("tWarnBtn").setAttribute("aria-pressed", filter === "warn");
+  $("chips").innerHTML = FILTERS.filter(f => f[0] === "all" || f[0] === "warn" || all.some(m => m.kind === f[0]))
+    .map(f => `<button data-f="${f[0]}" aria-pressed="${filter === f[0]}">${f[1]}${f[0] === "warn" && warn ? " (" + warn + ")" : ""}</button>`).join("");
+  const rows = all.filter(match).sort((a, b) => (b.attention - a.attention) || a.name.localeCompare(b.name, "he"));
+  $("count").textContent = rows.length === all.length ? "" : rows.length + " מתוך " + all.length;
+  $("list").innerHTML = rows.length ? rows.map(rowHtml).join("") : '<div class="empty">לא נמצא חומר שמתאים לחיפוש.</div>';
+  $("foot").textContent = "המחיר הפעיל מתעדכן מהאספקות, והמלאי מחושב מהספירות, מהאספקות ומתכנון הייצור.";
+}
+function rowHtml(m) {
+  const sub = [m.source, m.stockNow != null ? "מלאי " + qty(m.stockNow) + " ק״ג" : "", m.kind !== "stock" ? m.kindLabel : ""].filter(Boolean).join(" · ");
+  const badge = m.attention ? `<span class="badge warn">${esc(m.status)}</span>` : m.fixedStatus ? `<span class="badge">${esc(m.fixedStatus.replace("תקין — ", ""))}</span>` : "";
+  const price = m.activePrice == null ? '<div class="price none">אין מחיר</div>' : `<div class="price"><span class="num">₪${money(m.activePrice)}</span><small>לק״ג</small></div>`;
+  return `<button class="row${m.active ? "" : " off"}" data-id="${esc(m.id)}"><div class="name">${esc(m.name)}${badge}</div>${price}<div class="sub">${esc(sub)}</div></button>`;
+}
+
+/* ---------- חלון הפרטים ---------- */
+const opt = (list, cur) => (list.indexOf(cur) < 0 && cur ? [cur].concat(list) : list).map(v => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`).join("");
+function field(id, label, val, cls, extra) { return `<label class="f"><span>${label}</span><input id="${id}" class="${cls || ""}" value="${esc(val == null ? "" : val)}" ${extra || ""}></label>`; }
+function sheetHtml(m) {
+  const ro = owner() ? "" : "disabled";
+  const manual = m.price === "manual";
+  const why = m.avg != null
+    ? `הממוצע מהאספקות (₪${money(m.avg)}) קובע. מחיר הבסיס ₪${money(m.base)} משמש רק כשאין אספקה עם מחיר.`
+    : m.price === "mix" ? `שקלול של ${esc(m.src.mix.join(" ו"))} לפי הצריכה המתוכננת של כל אחד. לא מזינים כאן מחיר.`
+    : m.price === "of" ? `פריט אריזה: לוקח את המחיר של ${esc(m.src.of)}.`
+    : m.activePrice == null ? "עוד לא הוזן מחיר." : m.useAvg ? "אין עדיין אספקה עם מחיר, ולכן מחיר הבסיס קובע." : "מחיר קבוע: האספקות לא משנות אותו.";
+  const alert = m.activePrice == null ? "חסר מחיר. בלי מחיר החומר נספר ב-0 ₪ בעלות המתכונים."
+    : m.kgUnpriced > 0 ? `התקבלו ${qty(m.kgUnpriced)} ק״ג בלי מחיר. משלימים את המחיר בלשונית "אספקות".` : "";
+  const rec = m.recent.length ? `<table class="rec"><tr><th>תאריך</th><th>ק״ג</th><th>מחיר</th><th>ספק</th></tr>${m.recent.map(d =>
+    `<tr><td class="num">${dmy(d.date)}</td><td class="num">${qty(d.kg)}</td><td class="num">${d.price == null ? "—" : "₪" + money(d.price)}</td><td>${esc(d.supplier)}</td></tr>`).join("")}</table>`
+    : '<div class="why">עוד לא נרשמה אספקה של החומר הזה.</div>';
+  return `
+  <div class="hd"><div><h3>${esc(m.name)}</h3><small>${esc(m.kindLabel)}${m.active ? "" : " · לא פעיל"}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  ${alert ? `<div class="alert">${alert}</div>` : ""}
+  <div class="card">
+    <h4>מחיר פעיל לחישוב</h4>
+    <div class="big"><b class="num">${m.activePrice == null ? "—" : "₪" + money(m.activePrice)}</b><span>לק״ג</span></div>
+    <div class="why">${why}</div>
+    ${manual ? `<div class="two">${field("fBase", "מחיר בסיס ₪/ק״ג", m.baseInput, "n", 'inputmode="decimal" ' + ro)}
+      <label class="f"><span>ממוצע מהאספקות</span><input class="n" value="${m.avg == null ? "—" : money(m.avg)}" disabled></label></div>
+    <label class="sw"><input type="checkbox" id="fAvg" ${m.useAvg ? "checked" : ""} ${ro}><span>האספקות מעדכנות את המחיר<small>אם לא מסומן, המחיר נשאר מחיר הבסיס</small></span></label>` : ""}
+  </div>
+  <div class="card">
+    <h4>מלאי ואספקות</h4>
+    <div class="kv">
+      ${m.stockNow != null ? `<span>מלאי היום</span><b><span class="num">${qty(m.stockNow)}</span> ק״ג</b>` : `<span>מלאי</span><b>${m.kind === "resale" ? "בלי מעקב מלאי" : "—"}</b>`}
+      <span>התקבלו עם מחיר</span><b><span class="num">${qty(m.kgPriced)}</span> ק״ג</b>
+      ${m.kgUnpriced > 0 ? `<span>התקבלו בלי מחיר</span><b><span class="num">${qty(m.kgUnpriced)}</span> ק״ג</b>` : ""}
+    </div>
+    ${(() => { const h = supplierHistory()[m.name] || []; return h.length ? `<div class="why" style="margin-top:10px"><b style="color:var(--ink)">ספקים:</b> ${h.map(x => esc(x.supplier) + (x.price != null ? " (₪" + money(x.price) + ", " + dmy(x.date) + ")" : " (" + dmy(x.date) + ")")).join(" · ")}</div>` : ""; })()}
+    <div style="margin-top:10px">${rec}</div>
+  </div>
+  <div class="card">
+    <h4>אריזה והפשרה</h4>
+    <label class="f"><span>סוג אריזה</span><input id="fPack" list="packs" value="${esc(m.pack)}" ${ro}></label>
+    <div class="two">${field("fPackKg", "משקל אריזה ק״ג", m.packKg, "n", 'inputmode="decimal" ' + ro)}${field("fRound", "עיגול בהוצאה ק״ג", m.round, "n", 'inputmode="decimal" ' + ro)}</div>
+    <label class="f"><span>כלל הפשרה</span><select id="fThaw" ${ro}>${opt(D.thaw, m.thaw || "לא רלוונטי")}</select></label>
+    <label class="f"><span>הערת הפשרה ואריזה (מופיעה בדף העבודה)</span><textarea id="fThawNote" maxlength="300" ${ro}>${esc(m.thawNote)}</textarea></label>
+    <details class="more"><summary>יחידת הוצאה והערות</summary>
+      <div class="two">${field("fUnitSize", "גודל יחידת הוצאה", m.unitSize, "n", 'inputmode="decimal" ' + ro)}
+        <label class="f"><span>סוג יחידת הוצאה</span><input id="fUnitType" list="units" value="${esc(m.unitType)}" ${ro}></label></div>
+      <label class="f"><span>הערת יחידת הוצאה</span><textarea id="fUnitNote" maxlength="200" ${ro}>${esc(m.unitNote)}</textarea></label>
+      <label class="f"><span>הערות</span><textarea id="fNote" maxlength="400" ${ro}>${esc(m.note)}</textarea></label>
+      <label class="sw"><input type="checkbox" id="fActive" ${m.active ? "checked" : ""} ${ro}><span>חומר פעיל<small>חומר לא פעיל נשאר ברשימה, מסומן באפור</small></span></label>
+    </details>
+    <datalist id="packs">${D.packs.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+    <datalist id="units">${D.unitTypes.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+  </div>
+  ${m.at ? `<div class="foot">עודכן ${esc(m.at)}${m.by ? " · " + esc(m.by) : ""}</div>` : ""}
+  ${owner() ? '<div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>' : ""}`;
+}
+function newHtml() {
+  return `
+  <div class="hd"><div><h3>חומר גלם חדש</h3><small>אפשר להשלים אריזה והפשרה אחרי השמירה</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div class="card">
+    ${field("nName", "שם החומר", "", "", 'maxlength="60" autocomplete="off"')}
+    <label class="f"><span>סוג</span><select id="nKind"><option value="stock">נכנס למלאי (חומר גלם לייצור)</option><option value="resale">שיווק הלאה (רק מחיר וקבלות)</option><option value="other">בלי מעקב מלאי</option></select></label>
+    ${field("nBase", "מחיר ₪/ק״ג", "", "n", 'inputmode="decimal"')}
+    <div class="why" style="margin-top:8px">אין הגבלה על מספר החומרים. חומר שנכנס למלאי יופיע בדפי המלאי והחוסרים כשייבנו.</div>
+  </div>
+  <div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn">הוסף</button></div>`;
+}
+/* ---------- דף 2: מתכונים (BOM ו"משיכת נתונים") ---------- */
+let rView = "recipe", rWarnOnly = false, openRec = null, E = null;   // openRec = מזהה מתכון, "new", או "mat:<שם>". E = המתכון בעריכה.
+const pctStr = p => String(+(p * 100).toFixed(4));
+/* הזנת כמות במתכון: באחוזים או בגרם ליחידה. נשמר תמיד כאחוז, כמו בחוברת. הבחירה נשמרת במכשיר. */
+const inStr = p => E.mode === "g" ? String(+(p * E.unitKg * 1000).toFixed(4)) : pctStr(p);
+function setMode(m) {
+  if (m === E.mode) return;
+  calcE();                                                   // לפי המצב הישן
+  const ps = E.lines.map(l => l.p);
+  E.mode = m === "g" ? "g" : "pct";
+  E.lines.forEach((l, i) => { if (!Number.isNaN(ps[i])) l.ps = inStr(ps[i]); });
+  try { localStorage.setItem("moz-production-recipe-mode", E.mode); } catch (e) {}
+}
+const grams = kg => kg >= 1 ? qty2(kg) + " ק״ג" : (kg * 1000 >= 100 ? Math.round(kg * 1000) : +(kg * 1000).toFixed(1)) + " גרם";
+const qty2 = v => (Math.round(v * 100) / 100).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+const priceOf = name => { const m = D.materials.find(x => x.name === name); return m ? m.activePrice : undefined; };
+function renderRecipes() {
+  const all = D.recipes, act = all.filter(r => r.status === "active"), warn = all.filter(r => r.attention).length;
+  $("rActive").textContent = act.length; $("rWarn").textContent = warn;
+  $("rAvg").textContent = act.length ? "₪" + money(act.reduce((a, r) => a + r.costWaste, 0) / act.length) : "–";
+  $("rWarnBtn").setAttribute("aria-pressed", rWarnOnly);
+  document.querySelectorAll("[data-rv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rv === rView));
+  const q = $("rq").value.trim();
+  if (rView === "recipe") {
+    const rows = all.filter(r => (!q || r.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) && (!rWarnOnly || r.attention));
+    $("rCount").textContent = rows.length === all.length ? "" : rows.length + " מתוך " + all.length;
+    $("rList").innerHTML = rows.length ? rows.map(r => {
+      const badge = (r.status !== "active" ? `<span class="badge">${esc(r.statusLabel)}</span>` : "") + (r.attention ? `<span class="badge warn">${esc(r.issues[0])}</span>` : "");
+      const sub = r.lines.filter(l => l.p > 0).length + " חומרים · " + grams(r.kg) + " ליחידה";
+      return `<button class="row${r.status === "active" || r.status === "pending" ? "" : " off"}" data-rid="${esc(r.id)}"><div class="name">${esc(r.name)}${badge}</div>
+        <div class="price"><span class="num">₪${money(r.costWaste)}</span><small>כולל פחת</small></div><div class="sub">${esc(sub)}</div></button>`;
+    }).join("") : '<div class="empty">לא נמצא מתכון מתאים.</div>';
+    $("rFoot").textContent = "העלות היא של חומרי הגלם ליחידה. רק מתכון פעיל נכנס לתכנון הייצור ולמלאי.";
+  } else {
+    const names = Object.keys(D.usage).filter(n => !q || n.indexOf(q) >= 0).sort((a, b) => a.localeCompare(b, "he"));
+    $("rCount").textContent = names.length + " חומרי גלם במתכונים הפעילים";
+    $("rList").innerHTML = names.length ? names.map(n => {
+      const u = D.usage[n], k = Object.keys(u), pr = priceOf(n);
+      return `<button class="row" data-mat="${esc(n)}"><div class="name">${esc(n)}</div>
+        <div class="price${pr == null ? " none" : ""}">${pr == null ? "אין מחיר" : `<span class="num">₪${money(pr)}</span><small>לק״ג</small>`}</div>
+        <div class="sub">${k.length === 1 ? "במתכון אחד: " + esc(k[0]) : "ב-" + k.length + " מתכונים"}</div></button>`;
+    }).join("") : '<div class="empty">לא נמצא חומר מתאים.</div>';
+    $("rFoot").textContent = "כמה מכל חומר גלם נכנס ליחידה אחת, בכל מתכון פעיל.";
+  }
+}
+const curRec = () => D.recipes.find(r => r.id === openRec);
+function calcE() {                      // חישוב חי של המתכון שבעריכה, באותו כלל של השרת
+  let pct = 0, kg = 0, cost = 0, bad = false;
+  E.lines.forEach(l => {
+    const p = Number(String(l.ps).trim().replace(",", ".")) / (E.mode === "g" ? E.unitKg * 1000 : 100);
+    l.p = isFinite(p) && p >= 0 && String(l.ps).trim() !== "" ? p : NaN;
+    if (Number.isNaN(l.p)) { bad = true; l.kg = 0; l.cost = null; return; }
+    l.kg = l.p * E.unitKg; const pr = priceOf(l.m); l.cost = pr == null ? null : l.kg * pr;
+    pct += l.p; kg += l.kg; if (l.cost != null) cost += l.cost;
+  });
+  return { pct, kg, cost, costWaste: cost * (1 + E.waste), bad };
+}
+function lineSub(l) {
+  const pr = priceOf(l.m), u = E.units;
+  if (Number.isNaN(l.p)) return '<small class="bad">צריך מספר</small>';
+  if (pr === undefined) return '<small class="bad">לא נמצא במחירון</small>';
+  const other = E.mode === "g" ? pctStr(l.p) + "%" + (u === 1 ? "" : " · " + grams(l.kg * u)) : grams(l.kg * u);
+  return `<small><span class="num">${other}</span>${pr == null ? ' · <span class="bad">אין מחיר</span>' : ` · <span class="num">₪${money(l.cost * u)}</span>`}</small>`;
+}
+function totalsHtml(t) {
+  const off = Math.abs(t.pct - 1) > 0.000051, u = E.units;
+  return `<span>סה״כ אחוז</span><b class="num${off || t.bad ? " bad" : ""}">${t.bad ? "—" : pctStr(t.pct) + "%"}</b>
+    <span>${u === 1 ? "משקל ליחידה" : "משקל ל-" + u.toLocaleString("he-IL") + " יח׳"}</span><b><span class="num">${grams(t.kg * u)}</span></b>
+    <span>${u === 1 ? "עלות חומרי גלם ליחידה" : "עלות חומרי גלם"}</span><b class="num">₪${money(t.cost * u)}</b>
+    <span>כולל פחת ${pctStr(E.waste)}%</span><b class="num">₪${money(t.costWaste * u)}</b>`;
+}
+function linesHtml() {
+  const ro = owner() ? "" : "disabled";
+  return E.lines.map((l, i) => `<div class="ln"><div class="lm"><b>${esc(l.m)}</b><span id="ls${i}">${lineSub(l)}</span></div>
+    <div class="lp"><input data-p="${i}" value="${esc(l.ps)}" inputmode="decimal" aria-label="${E.mode === "g" ? "גרם" : "אחוז"} ${esc(l.m)}" ${ro}><span>${E.mode === "g" ? "גר׳" : "%"}</span></div>
+    ${owner() ? `<button class="rm" data-rm="${i}" aria-label="הסר ${esc(l.m)}">✕</button>` : "<span></span>"}
+    ${l.n ? `<div class="lnote">${esc(l.n)}</div>` : ""}</div>`).join("") || '<div class="why">עוד אין חומרים במתכון.</div>';
+}
+function recHtml(r) {
+  const ro = owner() ? "" : "disabled", t = calcE();
+  const used = {}; E.lines.forEach(l => used[l.m] = 1);
+  const choices = D.materials.filter(m => m.active && !used[m.name] && m.kind !== "pack" && m.kind !== "resale").map(m => m.name)
+    .filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a.localeCompare(b, "he"));
+  return `
+  <div class="hd"><div><h3>${esc(r.name)}</h3><small>${esc(r.statusLabel)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div id="rIssues">${issuesHtml(r.issues)}</div>
+  <div class="card">
+    <h4>עלות חומרי גלם ליחידה</h4>
+    <div class="big"><b class="num" id="rBig">₪${money(t.costWaste)}</b><span>כולל פחת ${pctStr(E.waste)}%</span></div>
+    <div class="why" id="rBigSub">בלי פחת ₪${money(t.cost)} · ${grams(t.kg)} ליחידה</div>
+  </div>
+  <div class="card">
+    <h4>חומרים</h4>
+    <div class="mode" role="group" aria-label="יחידת הזנה"><button data-mode="pct" aria-pressed="${E.mode !== "g"}">אחוזים</button><button data-mode="g" aria-pressed="${E.mode === "g"}">גרם ליחידה</button></div>
+    <div class="units"><span>כמות ל-</span><input id="rUnits" value="${E.units}" inputmode="numeric" aria-label="מספר יחידות"><span>יח׳</span>
+      <button data-u="1">1</button><button data-u="140">140</button><button data-u="2100">2,100</button></div>
+    <div id="rLines">${linesHtml()}</div>
+    <div class="tot" id="rTot">${totalsHtml(t)}</div>
+    ${owner() ? `<div class="addln"><select id="rAddSel" aria-label="חומר להוספה"><option value="">בחר חומר גלם להוספה…</option>${choices.map(n => `<option>${esc(n)}</option>`).join("")}</select><button id="rAddBtn">הוסף</button></div>` : ""}
+  </div>
+  <div class="card">
+    <h4>פרטי המתכון</h4>
+    ${field("rName", "שם המתכון", E.name, "", 'maxlength="60" autocomplete="off" ' + ro)}
+    <div class="two"><label class="f"><span>סטטוס</span><select id="rStatus" ${ro}>${Object.keys(D.rstat).map(k => `<option value="${k}"${k === E.status ? " selected" : ""}>${esc(D.rstat[k])}</option>`).join("")}</select></label>
+      ${field("rWaste", "פחת %", pctStr(E.waste), "n", 'inputmode="decimal" ' + ro)}</div>
+    <label class="f"><span>הערות</span><textarea id="rNote" maxlength="400" ${ro}>${esc(E.note)}</textarea></label>
+  </div>
+  ${r.at ? `<div class="foot">עודכן ${esc(r.at)}${r.by ? " · " + esc(r.by) : ""}</div>` : ""}
+  ${owner() ? '<div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>' : ""}`;
+}
+const issuesHtml = list => list.length ? `<div class="alert">${list.map(esc).join("<br>")}</div>` : "";
+function liveIssues(t) {
+  const out = [];
+  E.lines.forEach(l => { const pr = priceOf(l.m); if (pr === undefined) out.push(`"${l.m}" לא נמצא במחירון`); else if (pr == null && l.p > 0) out.push(`ל"${l.m}" אין מחיר`); });
+  if (!E.lines.length) out.push("אין חומרים במתכון");
+  else if (!t.bad && Math.abs(t.pct - 1) > 0.000051) out.push((t.pct < 1 ? "חסר " : "עודף ") + (Math.round(Math.abs(t.pct - 1) * 10000) / 100) + "%");
+  return out;
+}
+function refreshRec(full) {             // מעדכן מספרים בלי לבנות מחדש את שדות ההקלדה
+  const t = calcE();
+  if (full) $("rLines").innerHTML = linesHtml(); else E.lines.forEach((l, i) => { const el = $("ls" + i); if (el) el.innerHTML = lineSub(l); });
+  $("rTot").innerHTML = totalsHtml(t);
+  $("rBig").textContent = "₪" + money(t.costWaste);
+  $("rBigSub").textContent = "בלי פחת ₪" + money(t.cost) + " · " + grams(t.kg) + " ליחידה";
+  $("rIssues").innerHTML = issuesHtml(liveIssues(t));
+  if (owner()) $("saveBtn").disabled = !Object.keys(collectRec()).length;
+}
+function collectRec() {                 // רק מה שהשתנה
+  const r = curRec(), f = {};
+  const name = $("rName").value.trim(); if (name !== r.name) f.name = name;
+  if ($("rStatus").value !== r.status) f.status = $("rStatus").value;
+  const w = Number($("rWaste").value.trim().replace(",", ".")) / 100; if (!(Math.abs(w - r.waste) < 1e-9)) f.waste = w;
+  const note = $("rNote").value.trim(); if (note !== r.note) f.note = note;
+  const a = JSON.stringify(r.lines.map(l => [l.m, +l.p.toFixed(8)])), b = JSON.stringify(E.lines.map(l => [l.m, Number.isNaN(l.p) ? null : +l.p.toFixed(8)]));
+  if (a !== b) f.lines = E.lines.map(l => ({ m: l.m, p: l.p, n: l.n }));
+  return f;
+}
+function matHtml(name) {
+  const u = D.usage[name] || {}, pr = priceOf(name);
+  const rows = Object.keys(u).map(rn => ({ rn, kg: u[rn], r: D.recipes.find(x => x.name === rn && x.status === "active") })).sort((a, b) => b.kg - a.kg);
+  return `
+  <div class="hd"><div><h3>${esc(name)}</h3><small>ב-${rows.length} מתכונים פעילים${pr == null ? "" : " · ₪" + money(pr) + " לק״ג"}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div class="card"><h4>כמה נכנס ליחידה אחת</h4>
+    <table class="rec"><tr><th>מתכון</th><th>גרם ליח׳</th><th>אחוז</th><th>ל-2,100 יח׳</th></tr>${rows.map(x =>
+      `<tr><td>${esc(x.rn)}</td><td class="num">${+(x.kg * 1000).toFixed(2)}</td><td class="num">${pctStr(x.kg / (x.r ? x.r.unitKg : D.unitKg))}%</td><td class="num" style="color:var(--ink)">${qty2(x.kg * 2100)} ק״ג</td></tr>`).join("")}</table>
+  </div>`;
+}
+function newRecHtml() {
+  return `
+  <div class="hd"><div><h3>מתכון חדש</h3><small>נפתח כטיוטה. הוא נכנס לייצור רק כשמשנים את הסטטוס ל"פעיל".</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div class="card">
+    ${field("nrName", "שם המתכון", "", "", 'maxlength="60" autocomplete="off"')}
+    <label class="f"><span>להתחיל מ-</span><select id="nrCopy"><option value="">מתכון ריק</option>${D.recipes.map(r => `<option value="${esc(r.id)}">העתק של ${esc(r.name)}</option>`).join("")}</select></label>
+  </div>
+  <div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn">צור מתכון</button></div>`;
+}
+function showRec(id) {
+  openRec = id; open = null;
+  if (id === "new") $("sheet").innerHTML = newRecHtml();
+  else if (id.indexOf("mat:") === 0) $("sheet").innerHTML = matHtml(id.slice(4));
+  else {
+    const r = curRec();
+    let mode = "pct"; try { mode = localStorage.getItem("moz-production-recipe-mode") === "g" ? "g" : "pct"; } catch (e) {}
+    E = { name: r.name, status: r.status, waste: r.waste, note: r.note, unitKg: r.unitKg, units: 1, mode, lines: [] };
+    E.lines = r.lines.map(l => ({ m: l.m, ps: inStr(l.p), n: l.n }));
+    $("sheet").innerHTML = recHtml(r);
+  }
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  if (id === "new") $("nrName").focus();
+}
+function saveRec() {
+  const btn = $("saveBtn"), was = openRec;
+  let action, payload, okMsg;
+  if (was === "new") {
+    const name = $("nrName").value.trim();
+    if (name.length < 2) return toast("צריך שם למתכון.", true);
+    action = "addRecipe"; payload = { name, copyFrom: $("nrCopy").value }; okMsg = "נוצר: " + name;
+  } else {
+    const r = curRec(), f = collectRec();
+    if (f.lines && f.lines.some(l => Number.isNaN(l.p))) return toast("יש כמות שצריכה להיות מספר.", true);
+    if ("waste" in f && !isFinite(f.waste)) return toast("אחוז הפחת צריך להיות מספר.", true);
+    action = "saveRecipe"; payload = { id: r.id, rev: r.rev, fields: f }; okMsg = "נשמר ✓";
+  }
+  btn.disabled = true; sync("שומר…");
+  Backend.call(action, payload).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); showRec(was); return; }
+    toast(okMsg);
+    if (was === "new") { const n = D.recipes.find(x => x.name === payload.name); n ? showRec(n.id) : close(); } else close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); btn.disabled = false; });
+}
+
+/* ---------- דף 3: אספקות (הגיליון "אספקות במהלך החודש") ---------- */
+let dMonth = "", dWarnOnly = false, openDel = null, DE = null;   // dMonth = "YYYY-MM" או "all". openDel = מזהה אספקה או "new". DE = מצב הטופס.
+const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+const dayOf = s => { const d = new Date(s + "T12:00:00"); return "יום " + DAYS[d.getDay()] + " " + s.slice(8, 10) + "/" + s.slice(5, 7); };
+const todayStr = () => { const d = new Date(), p = n => (n < 10 ? "0" : "") + n; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); };
+const ils = v => "₪" + Math.round(v).toLocaleString("he-IL");
+function renderDeliveries() {
+  const all = D.deliveryList, months = [...new Set(all.map(d => d.date.slice(0, 7)))].sort().reverse();
+  if (!dMonth || (dMonth !== "all" && months.indexOf(dMonth) < 0)) dMonth = months[0] || "all";
+  const inMonth = all.filter(d => dMonth === "all" || d.date.slice(0, 7) === dMonth), warn = all.filter(d => d.attention).length;
+  const got = inMonth.filter(d => d.kg > 0);
+  $("dSum").textContent = ils(got.reduce((a, d) => a + (d.cost || 0), 0));
+  $("dSumL").textContent = dMonth === "all" ? "סכום סחורה שהתקבל" : "סכום סחורה שהתקבל ב" + MONTHS[Number(dMonth.slice(5)) - 1];
+  $("dKg").textContent = Math.round(got.reduce((a, d) => a + d.kg, 0)).toLocaleString("he-IL");
+  $("dWarn").textContent = warn; $("dWarnBtn").setAttribute("aria-pressed", dWarnOnly);
+  $("dChips").innerHTML = months.map(m => `<button data-m="${m}" aria-pressed="${!dWarnOnly && dMonth === m}">${MONTHS[Number(m.slice(5)) - 1]}</button>`).join("") +
+    `<button data-m="all" aria-pressed="${!dWarnOnly && dMonth === "all"}">הכול</button>`;
+  const q = $("dq").value.trim();
+  document.querySelectorAll("[data-dv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dv === dView));
+  if (dView === "compare") return renderCompare(all, months.slice().reverse(), q);
+  const rows = (dWarnOnly ? all.filter(d => d.attention) : inMonth).filter(d => !q || d.material.indexOf(q) >= 0 || (d.supplier || "").indexOf(q) >= 0)
+    .map((d, i) => ({ d, i })).sort((a, b) => a.d.date < b.d.date ? 1 : a.d.date > b.d.date ? -1 : b.i - a.i).map(x => x.d);
+  $("dCount").textContent = dWarnOnly ? rows.length + " אספקות שדורשות טיפול, בכל החודשים" : rows.length + " שורות";
+  let last = "";
+  $("dList").innerHTML = rows.length ? rows.map(d => {
+    const head = d.date !== last ? `<div class="dhead">${dayOf(d.date)}</div>` : ""; last = d.date;
+    const out = d.kg < 0;
+    const sub = [out ? "יצא ל" + d.target : d.supplier, qty(Math.abs(d.kg)) + " ק״ג" + (d.price != null && !out ? " × ₪" + money(d.price) : ""),
+      d.units ? Math.abs(d.units) + " × " + d.pack : ""].filter(Boolean).join(" · ");
+    const badge = d.attention ? `<span class="badge warn">${esc(d.issues[0].indexOf("חסר") === 0 ? d.issues[0] : "לא נכנס למלאי")}</span>` : "";
+    const price = out ? '<div class="price out">יציאה</div>' : d.cost == null ? '<div class="price none">אין מחיר</div>' : `<div class="price"><span class="num">${ils(d.cost)}</span></div>`;
+    return head + `<button class="row" data-did="${esc(d.id)}"><div class="name">${esc(d.material)}${badge}</div>${price}<div class="sub">${esc(sub)}</div></button>`;
+  }).join("") : '<div class="empty">אין אספקות להצגה.</div>';
+  $("dFoot").textContent = "מחירי האספקות לפני מע״מ. כל אספקה מעדכנת את המחירון ואת עלות המתכונים.";
+}
+/* השוואה בין חודשים: כמה התקבל מכל חומר בכל חודש (ק״ג או ₪). רק קבלות, בלי יציאות לפלאטאס. */
+let dView = "list", dUnit = "kg";
+function renderCompare(all, months, q) {
+  const by = {}, tot = {}, kinds = {};
+  all.forEach(d => {
+    if (!(d.kg > 0)) return;
+    const m = d.date.slice(0, 7), v = dUnit === "kg" ? d.kg : (d.cost || 0);
+    (by[d.material] = by[d.material] || {})[m] = (by[d.material][m] || 0) + v;
+    tot[m] = (tot[m] || 0) + v; (kinds[m] = kinds[m] || {})[d.material] = 1;
+  });
+  const fmt = v => v ? (dUnit === "kg" ? Math.round(v).toLocaleString("he-IL") : "₪" + Math.round(v).toLocaleString("he-IL")) : "–";
+  const sum = o => months.reduce((a, m) => a + (o[m] || 0), 0);
+  const names = Object.keys(by).filter(n => !q || n.indexOf(q) >= 0).sort((a, b) => sum(by[b]) - sum(by[a]));
+  const lastM = months[months.length - 1];
+  $("dChips").innerHTML = `<button data-unit="kg" aria-pressed="${dUnit === "kg"}">ק״ג</button><button data-unit="ils" aria-pressed="${dUnit === "ils"}">₪</button>`;
+  $("dCount").textContent = names.length + " סוגי סחורה · " + (dUnit === "kg" ? "ק״ג שהתקבלו" : "עלות לפני מע״מ") + " בכל חודש";
+  const cell = (v, cls) => `<td class="num${v ? "" : " z"}${cls || ""}">${fmt(v)}</td>`;
+  $("dList").innerHTML = names.length ? `<div class="cmpwrap"><table class="cmp">
+    <tr><th>סחורה</th>${months.map(m => `<th>${MONTHS[Number(m.slice(5)) - 1]}</th>`).join("")}<th class="t">סה״כ</th></tr>
+    ${q ? "" : `<tr class="sum"><td>סה״כ</td>${months.map(m => cell(tot[m])).join("")}${cell(sum(tot), " t")}</tr>
+    <tr class="sum"><td>מספר סוגים</td>${months.map(m => `<td class="num">${Object.keys(kinds[m] || {}).length}</td>`).join("")}<td class="num t">${Object.keys(by).length}</td></tr>`}
+    ${names.map(n => { const isNew = months.length > 1 && by[n][lastM] && months.slice(0, -1).every(m => !by[n][m]);
+      return `<tr${isNew ? ' class="new"' : ""}><td title="${esc(n)}">${esc(n)}</td>${months.map(m => cell(by[n][m])).join("")}${cell(sum(by[n]), " t")}</tr>`; }).join("")}
+  </table></div>` : '<div class="empty">אין סחורה מתאימה לחיפוש.</div>';
+  $("dFoot").textContent = "רק סחורה שהתקבלה מספקים, בלי יציאות לפלאטאס. הסחורה ממוינת מהכמות הגדולה לקטנה. \"חדש\" = התקבל לראשונה בחודש האחרון.";
+}
+const curDel = () => D.deliveryList.find(d => d.id === openDel);
+const delMaterials = () => D.materials.filter(m => m.active && m.kind !== "recipe" && m.kind !== "pack").map(m => m.name).filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a.localeCompare(b, "he"));
+function delHtml(d) {
+  const isNew = !d, ro = owner() ? "" : "disabled", mats = delMaterials(), curM = DE.material;
+  const badName = curM && mats.indexOf(curM) < 0;
+  return `
+  <div class="hd"><div><h3>${isNew ? "אספקה חדשה" : esc(d.material)}</h3><small>${isNew ? "קבלת סחורה, או יציאה של חומר לפלאטאס" : dayOf(d.date) + (d.kg < 0 ? " · יציאה" : " · " + esc(d.supplier || "בלי ספק"))}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div id="dIssues">${d ? issuesHtml(d.issues) : ""}</div>
+  <div class="typ" role="group" aria-label="סוג תנועה"><button data-dt="in" aria-pressed="${!DE.out}" ${ro}>קבלה מספק</button><button data-dt="out" aria-pressed="${DE.out}" ${ro}>יציאה לפלאטאס</button></div>
+  <div class="card">
+    <div class="two"><label class="f"><span>תאריך</span><input id="dDate" type="date" value="${esc(DE.date)}" ${ro}></label>
+      <label class="f"><span>חומר גלם</span><select id="dMat" ${ro}>${isNew ? '<option value="">בחר…</option>' : ""}${badName ? `<option value="${esc(curM)}" selected>${esc(curM)} (לא פריט מלאי)</option>` : ""}${mats.map(n => `<option${n === curM ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label></div>
+    <div class="two">${field("dKgIn", "כמות ק״ג", DE.kg, "n", 'inputmode="decimal" ' + ro)}<span id="dPriceWrap">${field("dPrice", "מחיר ₪/ק״ג", DE.price, "n", 'inputmode="decimal" ' + ro)}</span></div>
+    <div class="why" id="dHint"></div>
+    <span id="dSupWrap"><label class="f" style="margin-top:10px"><span>ספק</span><input id="dSup" list="dSups" value="${esc(DE.supplier)}" autocomplete="off" ${ro}></label></span>
+    <datalist id="dSups">${D.suppliers.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+  </div>
+  <div class="card">
+    <h4>אריזה</h4>
+    <div class="two"><label class="f"><span>סוג אריזה</span><select id="dPack" ${ro}><option value="">אוטומטי לפי המחירון</option>${D.deliveryPacks.map(n => `<option${n === DE.pack ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      ${field("dPackKg", "משקל אריזה ק״ג", DE.packKg, "n", 'inputmode="decimal" placeholder="אוטומטי" ' + ro)}</div>
+    <div class="why" id="dPackHint"></div>
+    <label class="f" style="margin-top:10px"><span>הערות</span><textarea id="dNote" maxlength="200" ${ro}>${esc(DE.note)}</textarea></label>
+  </div>
+  ${d ? `<div class="card"><h4>מה חושב</h4><div class="kv">
+      ${d.cost != null ? `<span>עלות האספקה</span><b class="num">₪${money(d.cost)}</b>` : ""}
+      ${d.avgAfter != null && d.kg > 0 ? `<span>מחיר ממוצע אחרי הקבלה</span><b class="num">₪${money(d.avgAfter)}</b>` : ""}
+      ${d.stockBefore != null && d.kg > 0 ? `<span>מלאי לפני הקבלה</span><b><span class="num">${qty(d.stockBefore)}</span> ק״ג</b>` : ""}
+      <span>סוג תנועה</span><b>${esc(d.move)}</b></div></div>` : ""}
+  ${d && d.at ? `<div class="foot">עודכן ${esc(d.at)}${d.by ? " · " + esc(d.by) : ""}</div>` : ""}
+  ${owner() ? `<div class="btns">${d ? '<button class="btn del" id="delBtn">מחק</button>' : ""}<button class="btn" id="cancelBtn">ביטול</button>${isNew ? '<button class="btn more" id="saveMoreBtn">שמור והוסף עוד</button>' : ""}<button class="btn primary" id="saveBtn" ${d ? "disabled" : ""}>שמור</button></div>` : ""}`;
+}
+function readDel() {                    // קורא את הטופס אל DE
+  DE.date = $("dDate").value; DE.material = $("dMat").value; DE.kg = $("dKgIn").value.trim(); DE.price = $("dPrice").value.trim();
+  DE.supplier = $("dSup").value.trim(); DE.pack = $("dPack").value; DE.packKg = $("dPackKg").value.trim(); DE.note = $("dNote").value.trim();
+}
+const numS = s => { s = String(s).trim().replace(",", "."); if (s === "") return ""; const n = Number(s); return isFinite(n) ? n : NaN; };
+function delFields() {                  // מה שיישלח לשרת: בחדשה הכול, בקיימת רק מה שהשתנה
+  const d = openDel === "new" ? null : curDel(), kg = numS(DE.kg), price = DE.out ? "" : numS(DE.price), packKg = numS(DE.packKg);
+  const now = { date: DE.date, material: DE.material, kg: kg === "" || Number.isNaN(kg) ? kg : (DE.out ? -Math.abs(kg) : Math.abs(kg)), price,
+    supplier: DE.out ? "" : DE.supplier, pack: DE.pack, packKg, note: DE.note };
+  if (!d) return now;
+  const was = { date: d.date, material: d.material, kg: d.kg, price: d.price == null ? "" : d.price, supplier: d.supplier || "", pack: d.packIn || "", packKg: d.packKgIn == null ? "" : d.packKgIn, note: d.note || "" };
+  const f = {};
+  Object.keys(now).forEach(k => { if (String(now[k]) !== String(was[k])) f[k] = now[k]; });
+  return f;
+}
+function delLive() {                    // רמזים חיים בטופס: מחיר במחירון, עלות, מספר אריזות
+  readDel();
+  const m = D.materials.find(x => x.name === DE.material), kg = numS(DE.kg), price = numS(DE.price);
+  $("dPriceWrap").style.visibility = DE.out ? "hidden" : ""; $("dSupWrap").hidden = DE.out;
+  const bits = [];
+  if (DE.out) bits.push("יציאה מורידה את הכמות מהמלאי, ולא משנה את המחיר הממוצע.");
+  else {
+    if (m && m.activePrice != null) bits.push("המחיר במחירון: ₪" + money(m.activePrice));
+    if (typeof kg === "number" && typeof price === "number" && !Number.isNaN(kg) && !Number.isNaN(price)) bits.push("עלות: ₪" + money(Math.abs(kg) * price));
+    else if (price === "" && DE.material) bits.push("בלי מחיר האספקה תסומן \"חסר מחיר\"");
+  }
+  $("dHint").textContent = bits.join(" · ");
+  const auto = m ? (["בננה", "מנגו", "תות שדה", "תות"].indexOf(m.name) >= 0 ? D.packAsk : m.pack) : "";
+  const pack = DE.pack || auto, pk = numS(DE.packKg);
+  let ph = DE.pack ? "" : auto ? "לפי המחירון: " + auto : "";
+  if (typeof kg === "number" && !Number.isNaN(kg) && typeof pk === "number" && pk > 0) ph += (ph ? " · " : "") + Math.ceil(Math.abs(kg) / pk - 1e-9) + " אריזות";
+  $("dPackHint").textContent = ph;
+  if (openDel !== "new" && owner()) $("saveBtn").disabled = !Object.keys(delFields()).length;
+}
+function showDel(id, keep) {
+  openDel = id; open = null; openRec = null;
+  const d = id === "new" ? null : curDel();
+  DE = d ? { out: d.kg < 0, date: d.date, material: d.material, kg: d.kg == null ? "" : String(Math.abs(d.kg)), price: d.price == null ? "" : String(d.price),
+      supplier: d.supplier || "", pack: d.packIn || "", packKg: d.packKgIn == null ? "" : String(d.packKgIn), note: d.note || "" }
+    : { out: false, date: keep ? keep.date : todayStr(), material: "", kg: "", price: "", supplier: keep ? keep.supplier : "", pack: "", packKg: "", note: "" };
+  $("sheet").innerHTML = delHtml(d);
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  delLive();
+}
+function saveDel(more) {
+  readDel();
+  const was = openDel, f = delFields();
+  if (was === "new") {
+    if (!f.date) return toast("בוחרים תאריך.", true);
+    if (!f.material) return toast("בוחרים חומר גלם.", true);
+    if (f.kg === "" || Number.isNaN(f.kg) || f.kg === 0) return toast("מזינים כמות בק״ג.", true);
+  }
+  if (Object.values(f).some(v => Number.isNaN(v))) return toast("יש שדה שצריך להיות מספר.", true);
+  if ("kg" in f && (f.kg === "" || f.kg === 0)) return toast("מזינים כמות בק״ג.", true);
+  const payload = was === "new" ? { fields: f } : { id: was, rev: curDel().rev, fields: f }, keep = { date: DE.date, supplier: DE.supplier };
+  document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = true); sync("שומר…");
+  Backend.call("saveDelivery", payload).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); showDel(was); return; }
+    toast(was === "new" ? "האספקה נרשמה ✓" : "נשמר ✓");
+    if (was === "new") { dMonth = f.date.slice(0, 7); dWarnOnly = false; renderDeliveries(); }
+    if (more) showDel("new", keep); else close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = false); delLive(); });
+}
+function removeDel() {
+  const d = curDel();
+  document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = true); sync("מוחק…");
+  Backend.call("saveDelivery", { id: d.id, rev: d.rev, remove: true }).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); showDel(d.id); return; }
+    toast("האספקה נמחקה"); close();
+  }).catch(e => { sync("לא נמחק", true); toast(e.message, true); document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = false); });
+}
+
+/* ---------- דף 4: תכנון הייצור (הגיליון "תכנון הייצור") ---------- */
+let pView = "week", pWeek = "", openPlan = null;         // pWeek = יום ראשון של השבוע המוצג. openPlan = { kind: "day"|"stock", date }.
+const ymd = ms => { const d = new Date(ms), p = n => (n < 10 ? "0" : "") + n; return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()); };
+const dms = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const addDays = (s, n) => ymd(dms(s) + n * 86400000);
+const wkStart = s => addDays(s, -new Date(dms(s)).getUTCDay());
+const wkLabel = ws => ws.slice(8, 10) + "/" + ws.slice(5, 7) + "-" + addDays(ws, 6).slice(8, 10) + "/" + addDays(ws, 6).slice(5, 7);
+const int = v => Math.round(v).toLocaleString("he-IL");
+const pct1 = v => (Math.round(v * 1000) / 10) + "%";
+const recName = id => { const r = D.recipes.find(x => x.id === id); return r ? r.name : "מתכון שנמחק"; };
+const unitsText = u => Object.keys(u).sort((a, b) => u[b] - u[a]).map(id => recName(id) + " " + int(u[id])).join(" · ");
+function renderPlan() {
+  const P = D.plan, today = todayStr();
+  if (!pWeek) pWeek = wkStart(today);
+  document.querySelectorAll("[data-pv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pv === pView));
+  if (!pMonth) pMonth = today.slice(0, 7);
+  const isMonth = pView === "month";
+  const w = isMonth ? P.months.find(x => x.key === pMonth) : P.weeks.find(x => x.key === pWeek);
+  $("pPlannedL").textContent = isMonth ? "יח׳ מתוכננות בחודש" : "יח׳ מתוכננות בשבוע"; $("pWasteL").textContent = isMonth ? "פחת בחודש" : "פחת בשבוע";
+  $("pPlanned").textContent = w ? int(w.planned) : "0"; $("pActual").textContent = w && w.actual ? int(w.actual) : "–";
+  /* הפחת: רק מימים שכבר הוזן בהם "בפועל", כדי שימים עתידיים לא ייראו כפחת */
+  $("pWaste").textContent = w && w.waste != null ? pct1(w.waste) : "–";
+  $("pNav").hidden = pView === "summary";
+  if (pView === "summary") return renderPlanSummary(P);
+  if (isMonth) return renderPlanMonth(P, today);
+  $("pLabel").innerHTML = wkLabel(pWeek) + (pWeek === wkStart(today) ? "<small>השבוע</small>" : "<small>לחיצה חוזרת להשבוע</small>");
+  const byDate = {}; P.days.forEach(d => byDate[d.date] = d);
+  const st = P.stock.find(x => x.week === pWeek);
+  let html = `<button class="row${st ? "" : " rest"}" data-stock="${pWeek}"><div class="name">מלאי שייקים${st ? "" : " · לא נספר"}</div>
+    ${st ? `<div class="price cnt"><span class="num">${int(st.total)}</span><small>יח׳ במלאי</small></div><div class="sub">${esc(unitsText(st.units))}</div>` : '<div class="sub">ספירת מוצר מוגמר לשבוע הזה</div>'}</button>`;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(pWeek, i), d = byDate[date], isT = date === today;
+    if (!d) { html += `<button class="row rest${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? " · היום" : ""}</div><div class="sub">אין ייצור מתוכנן</div></button>`; continue; }
+    const right = `<div class="price cnt"><span class="num">${int(d.total)}</span><small>יח׳ מתוכננות</small></div>`;
+    html += `<button class="row${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? '<span class="badge">היום</span>' : ""}${d.total && d.actual == null && date < today ? '<span class="badge warn">חסר בפועל</span>' : ""}</div>${right}
+      <div class="sub">${esc(unitsText(d.units) || "בלי יחידות")}${d.actual != null ? " · בפועל " + int(d.actual) + " · פחת " + pct1(d.waste || 0) : ""}${d.note ? " · " + esc(d.note) : ""}</div></button>`;
+  }
+  $("pCount").textContent = w ? w.days + " ימי ייצור · " + qty(P.days.filter(d => d.week === pWeek).reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בשבוע הזה";
+  $("pList").innerHTML = html;
+  $("pFoot").textContent = "לחיצה על יום פותחת אותו לתכנון ולהזנת מה שיוצר בפועל. הפחת מחושב על המוצר המוגמר: מתוכנן פחות בפועל.";
+}
+/* יומן חודשי: שבוע בכל שורה, מיום ראשון עד שבת. לחיצה על יום פותחת אותו. */
+let pMonth = "";
+const addMonths = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return ymd(d.getTime()).slice(0, 7); };
+function renderPlanMonth(P, today) {
+  const first = pMonth + "-01", lead = new Date(dms(first)).getUTCDay(), days = new Date(Date.UTC(+pMonth.slice(0, 4), +pMonth.slice(5, 7), 0)).getUTCDate();
+  const byDate = {}; P.days.forEach(d => byDate[d.date] = d);
+  $("pLabel").innerHTML = MONTHS[+pMonth.slice(5, 7) - 1] + " " + pMonth.slice(0, 4) + (pMonth === today.slice(0, 7) ? "<small>החודש</small>" : "<small>לחיצה חוזרת לחודש הנוכחי</small>");
+  let html = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"].map(x => `<div class="dow">${x}</div>`).join("");
+  for (let i = 0; i < lead; i++) html += '<div class="pad"></div>';
+  for (let n = 1; n <= days; n++) {
+    const date = pMonth + "-" + (n < 10 ? "0" : "") + n, d = byDate[date], isT = date === today;
+    if (!d || !d.total) { html += `<button class="none${isT ? " today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, אין ייצור"><span class="dn">${n}</span></button>`; continue; }
+    const names = Object.keys(d.units).sort((a, b) => d.units[b] - d.units[a]).map(recName);
+    const act = d.actual != null ? `<span class="da" title="יוצר בפועל">✓ ${int(d.actual)}</span>` : date < today ? '<span class="da bad">חסר ✓</span>' : "";
+    html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${int(d.total)} יחידות"><span class="dn">${n}</span><span class="du">${int(d.total)}</span>
+      ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${act}</button>`;
+  }
+  const inM = P.days.filter(d => d.date.slice(0, 7) === pMonth && d.total);
+  $("pCount").textContent = inM.length ? inM.length + " ימי ייצור · " + qty(inM.reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בחודש הזה";
+  $("pList").innerHTML = `<div class="cal">${html}</div>`;
+  $("pFoot").textContent = "בכל יום: היחידות המתוכננות, השייקים, ו-✓ עם מה שיוצר בפועל. לחיצה על יום פותחת אותו לתכנון.";
+}
+/* תובנות על הפחת, בראש הסיכום. הטקסט נבנה מהמספרים שהשרת חישב (planInsights), בלי ניחושים. */
+function insightsHtml(I) {
+  if (!I || !I.days) return '<div class="sec">תובנות</div><div class="why">עוד אין מספיק ימי ייצור עם "בפועל" כדי להסיק מסקנות.</div>';
+  const base = I.baseline, diff = v => (v > base ? "+" : "") + (Math.round((v - base) * 1000) / 10), day = s => s.slice(8, 10) + "/" + s.slice(5, 7);
+  const items = [];
+  items.push(`<div class="it"><b>הפחת הממוצע: ${pct1(base)}</b>, לפי ${I.days} ימי ייצור של טעם אחד.
+    <small>במתכונים מחושב פחת של 5%. ${base > 0.055 ? "בפועל הפחת גבוה יותר, ולכן עלות היחידה האמיתית גבוהה ממה שהמתכון מראה." : base < 0.045 ? "בפועל הפחת נמוך יותר." : "זה קרוב למה שקורה בפועל."}</small></div>`);
+  I.byRecipe.filter(x => x.kind === "high").forEach(x => items.push(`<div class="it hi"><b>${esc(x.name)}: פחת גבוה באופן קבוע, ${pct1(x.waste)}.</b>
+    ב-${x.above} מתוך ${x.days} ימים הפחת היה מעל הממוצע (בין ${pct1(x.min)} ל-${pct1(x.max)}).
+    <small>עלות ליחידה שיוצאת בפועל: ₪${money(x.costReal)}, מול ₪${money(x.costAssumed)} לפי המתכון. שווה לבדוק את דרך הייצור או את התמחור.${x.days < 5 ? " מבוסס על " + x.days + " ימים בלבד." : ""}</small></div>`));
+  I.byRecipe.filter(x => x.kind === "low").forEach(x => items.push(`<div class="it lo"><b>${esc(x.name)}: פחת נמוך באופן קבוע, ${pct1(x.waste)}.</b>
+    ב-${x.below} מתוך ${x.days} ימים הפחת היה מתחת לממוצע (בין ${pct1(x.min)} ל-${pct1(x.max)}).
+    <small>עלות ליחידה שיוצאת בפועל: ₪${money(x.costReal)}, מול ₪${money(x.costAssumed)} לפי המתכון.${x.days < 5 ? " מבוסס על " + x.days + " ימים בלבד." : ""}</small></div>`));
+  I.byRecipe.filter(x => x.kind === "outlier").forEach(x => items.push(`<div class="it"><b>${esc(x.name)}: ${pct1(x.waste)}, בגלל יום אחד חריג.</b>
+    ב-${day(x.worst.date)} הפחת היה ${pct1(x.worst.waste)}${x.worst.note ? ": \"" + esc(x.worst.note) + "\"" : ""}. בלי היום הזה: ${pct1(x.wasteWithoutWorst)}.
+    <small>זו תקלה חד-פעמית, לא תכונה של הטעם.</small></div>`));
+  const b = I.batch;
+  if (b.big.days >= 3 && b.small.days >= 3) {
+    const d = b.small.waste - b.big.waste;
+    items.push(`<div class="it${Math.abs(d) >= 0.015 ? (d > 0 ? " hi" : " lo") : ""}"><b>גודל הסבב:</b> בסבבים קטנים (פחות מ-${int(b.limit)} יח׳) הפחת ${pct1(b.small.waste)}, ובגדולים ${pct1(b.big.waste)}.
+      <small>${b.small.days} ימים קטנים מול ${b.big.days} גדולים.${Math.abs(d) < 0.015 ? " ההבדל קטן." : d > 0 ? " סבב קטן מאבד יותר." : " סבב גדול מאבד יותר."}</small></div>`);
+  }
+  const few = I.byRecipe.filter(x => x.kind === "few");
+  const tag = x => x.kind === "high" ? '<span class="tag hi">גבוה קבוע</span>' : x.kind === "low" ? '<span class="tag lo">נמוך קבוע</span>' : x.kind === "outlier" ? '<span class="tag">יום חריג</span>' : x.kind === "few" ? '<span class="tag">מעט ימים</span>' : '<span class="tag">רגיל</span>';
+  const table = `<div class="sec">פחת לפי טעם</div><div class="cmpwrap"><table class="cmp">
+    <tr><th>טעם</th><th>ימים</th><th>פחת</th><th>מול הממוצע</th><th>טווח</th><th>עלות לפי המתכון</th><th class="t">עלות בפועל</th><th>מסקנה</th></tr>
+    ${I.byRecipe.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${x.days}</td><td class="num">${pct1(x.waste)}</td><td class="num">${diff(x.waste)}</td>
+      <td class="num">${x.days > 1 ? pct1(x.min) + " – " + pct1(x.max) : "–"}</td><td class="num">${x.costAssumed == null ? "–" : "₪" + money(x.costAssumed)}</td>
+      <td class="num t">${x.costReal == null ? "–" : "₪" + money(x.costReal)}</td><td>${tag(x)}</td></tr>`).join("")}</table></div>`;
+  const worst = I.worst.length ? `<div class="sec">הימים עם הפחת הגבוה ביותר</div><div class="cmpwrap"><table class="cmp">
+    <tr><th>יום</th><th>טעם</th><th>מתוכנן</th><th>בפועל</th><th class="t">פחת</th><th>מה נכתב באותו יום</th></tr>
+    ${I.worst.map(x => `<tr><td>${day(x.date)}</td><td>${esc(x.name)}</td><td class="num">${int(x.planned)}</td><td class="num">${int(x.actual)}</td><td class="num t">${pct1(x.waste)}</td>
+      <td style="white-space:normal;text-align:right;min-width:160px">${esc(x.note || "לא נכתבה הערה")}</td></tr>`).join("")}</table></div>` : "";
+  const foot = `<div class="why" style="margin:8px 4px 0">"בפועל" נרשם ליום שלם, ולכן הפחת של טעם נמדד רק מימים שיוצר בהם טעם אחד${I.mixedDays ? " (" + I.mixedDays + " ימים עם כמה טעמים לא נכללים)" : ""}.
+    מסקנה של "קבוע" ניתנת רק לטעם עם ${I.minDays} ימים לפחות${few.length ? "; ל-" + few.length + " טעמים עוד אין מספיק ימים" : ""}.</div>`;
+  return `<div class="sec">תובנות</div><div class="ins">${items.join("")}</div>${table}${worst}${foot}`;
+}
+function renderPlanSummary(P) {
+  const tbl = (title, rows, label) => `<div class="sec">${title}</div><div class="cmpwrap"><table class="cmp">
+    <tr><th>${label}</th><th>מתוכנן</th><th>בפועל</th><th>פער</th><th>ביצוע</th><th class="t">פחת</th></tr>
+    ${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${int(r.planned)}</td><td class="num${r.actual ? "" : " z"}">${r.actual ? int(r.actual) : "–"}</td>
+      <td class="num">${int(r.gap)}</td><td class="num">${r.done == null ? "–" : pct1(r.done)}</td><td class="num t">${r.waste == null ? "–" : pct1(r.waste)}</td></tr>`).join("")}</table></div>`;
+  const months = P.months.slice().reverse().map(m => Object.assign({ name: MONTHS[Number(m.key.slice(5)) - 1] + " " + m.key.slice(0, 4) }, m));
+  const weeks = P.weeks.slice().reverse().map(x => Object.assign({ name: x.label }, x));
+  $("pCount").textContent = "";
+  $("pList").innerHTML = insightsHtml(P.insights) + tbl("לפי חודש", months, "חודש") + tbl("לפי שבוע", weeks, "שבוע");
+  $("pFoot").textContent = "הסיכום כולל ימי ייצור בלבד. בחוברת, בשלושה שבועות נספר בטעות גם מלאי השייקים כ\"מתוכנן\", ולכן שם המספרים גבוהים יותר.";
+}
+const planRow = () => openPlan.kind === "stock" ? D.plan.stock.find(x => x.week === openPlan.date) : D.plan.days.find(x => x.date === openPlan.date);
+function planHtml() {
+  const row = planRow(), isDay = openPlan.kind === "day", ro = owner() ? "" : "disabled", units = row ? row.units : {};
+  const recs = D.recipes.filter(r => r.status === "active" || units[r.id]);
+  const line = r => `<div class="pl${units[r.id] ? " on" : ""}"><b>${esc(r.name)}${r.status === "active" ? "" : " (" + esc(r.statusLabel) + ")"}</b>
+    <input data-pu="${esc(r.id)}" value="${units[r.id] || ""}" inputmode="numeric" placeholder="0" aria-label="יחידות ${esc(r.name)}" ${ro}>
+    ${owner() && isDay ? `<button class="q" data-for="${esc(r.id)}" data-q="2100">2,100</button><button class="q" data-for="${esc(r.id)}" data-q="140">140</button>` : "<span></span><span></span>"}</div>`;
+  const on = recs.filter(r => units[r.id]), off = recs.filter(r => !units[r.id]);
+  return `
+  <div class="hd"><div><h3>${isDay ? dayOf(openPlan.date) : "מלאי שייקים"}</h3><small>${isDay ? "שבוע " + wkLabel(wkStart(openPlan.date)) : "ספירת מוצר מוגמר, שבוע " + wkLabel(openPlan.date)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  ${isDay && !row && owner() ? `<div class="card"><label class="f"><span>תאריך הייצור</span><input id="pDate" type="date" value="${openPlan.date}"></label>
+    <div class="why" style="margin-top:6px">התכנון יישמר בתאריך הזה. אפשר לשנות אותו כאן לפני השמירה.</div></div>` : ""}
+  <div class="card">
+    <h4>${isDay ? "כמה יחידות מייצרים" : "כמה יחידות יש במלאי"}</h4>
+    <div id="pLines">${on.map(line).join("")}${on.length && off.length ? '<div class="sec" style="margin-inline:0">שאר המתכונים</div>' : ""}${off.map(line).join("")}</div>
+    <div class="tot" id="pTot"></div>
+  </div>
+  ${isDay ? `<div class="card"><h4>מה יוצר בפועל</h4>
+    ${field("pActualIn", "יחידות שיצאו בפועל", row && row.actual != null ? row.actual : "", "n", 'inputmode="numeric" placeholder="ממלאים אחרי הייצור" ' + ro)}
+    <div class="why" id="pGap"></div>
+    <label class="f" style="margin-top:10px"><span>הערות</span><textarea id="pNote" maxlength="300" ${ro}>${esc(row ? row.note : "")}</textarea></label></div>
+  <div class="card"><h4>חומרי גלם ליום הזה, לפי המתכונים</h4><div class="need" id="pNeed"></div></div>` : ""}
+  ${isDay && row && owner() ? `<div class="card"><h4>תיקון תאריך</h4>
+    <div class="addln"><input id="pMoveTo" type="date" value="${openPlan.date}" aria-label="התאריך החדש" style="min-width:0;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:#fff"><button id="pMoveBtn">העבר לתאריך הזה</button></div>
+    <div class="why" style="margin-top:6px">כל היום עובר לתאריך החדש: היחידות${row.actual != null ? ", מה שיוצר בפועל" : ""} וההערה. המלאי והחוסרים מחושבים מחדש.</div></div>` : ""}
+  ${row && row.at ? `<div class="foot">עודכן ${esc(row.at)}${row.by ? " · " + esc(row.by) : ""}</div>` : ""}
+  ${owner() ? `<div class="btns">${row ? '<button class="btn del" id="pDelBtn">' + (isDay ? "מחק תכנון" : "מחק") + "</button>" : ""}<button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>` : ""}`;
+}
+function planRead() {                   // מה שכתוב עכשיו בטופס
+  const units = {}; let bad = false;
+  document.querySelectorAll("[data-pu]").forEach(i => { const s = i.value.trim().replace(/,/g, ""); if (s === "") return; const n = Number(s); if (!isFinite(n) || n < 0 || Math.round(n) !== n) { bad = true; return; } if (n > 0) units[i.dataset.pu] = n; });
+  const a = $("pActualIn") ? $("pActualIn").value.trim().replace(/,/g, "") : "", actual = a === "" ? "" : Number(a);
+  if (a !== "" && (!isFinite(actual) || actual < 0)) bad = true;
+  return { units, actual, note: $("pNote") ? $("pNote").value.trim() : "", bad };
+}
+function planLive() {
+  const f = planRead(), row = planRow(), isDay = openPlan.kind === "day";
+  let total = 0, kg = 0; const need = {};
+  Object.keys(f.units).forEach(id => { const r = D.recipes.find(x => x.id === id), n = f.units[id]; total += n; kg += n * (r ? r.unitKg : D.unitKg);
+    if (r) r.lines.forEach(l => { if (l.kg) need[l.m] = (need[l.m] || 0) + l.kg * n; }); });
+  document.querySelectorAll(".pl").forEach(el => el.classList.toggle("on", !!f.units[el.querySelector("[data-pu]").dataset.pu]));
+  $("pTot").innerHTML = `<span>סה״כ יחידות</span><b class="num${f.bad ? " bad" : ""}">${f.bad ? "מספר שלם בלבד" : int(total)}</b>` + (isDay ? `<span>סה״כ ק״ג מוצר</span><b><span class="num">${qty(kg)}</span> ק״ג</b>` : "");
+  if (isDay) {
+    $("pGap").textContent = f.actual === "" || !total || f.bad ? "" : "פער " + int(total - f.actual) + " יח׳ · ביצוע " + pct1(f.actual / total) + " · פחת " + pct1(Math.max(total - f.actual, 0) / total);
+    const names = Object.keys(need).sort((a, b) => need[b] - need[a]);
+    $("pNeed").innerHTML = names.length ? names.map(n => `<span>${esc(n)}</span><b><span class="num">${qty2(need[n])}</span> ק״ג</b>`).join("") : '<span style="grid-column:1/-1;color:var(--muted)">אין ייצור ביום הזה.</span>';
+  }
+  if (owner()) {
+    const was = { units: row ? row.units : {}, actual: row && row.actual != null ? row.actual : "", note: row ? row.note : "" };
+    const same = JSON.stringify(Object.keys(f.units).sort().map(k => [k, f.units[k]])) === JSON.stringify(Object.keys(was.units).sort().map(k => [k, was.units[k]])) && String(f.actual) === String(was.actual) && f.note === was.note;
+    $("saveBtn").disabled = same || f.bad;
+  }
+}
+/* בחלון של יום חדש, שינוי התאריך קובע באיזה יום התכנון יישמר. מה שכבר הוקלד עובר איתו.
+   תקלה שאריאל דיווח (28/11): השדה היה רק "קפיצה ליום" עם כפתור נפרד, ושמירה אחרי שינוי התאריך נשארה על היום המקורי. */
+function planRetarget(date) {
+  if (!date || date === openPlan.date) return;
+  const f = planRead(), exists = D.plan.days.some(d => d.date === date);
+  showPlan("day", date);
+  if (exists) return toast("ב-" + dmy(date) + " כבר יש תכנון. פתחתי אותו.");
+  Object.keys(f.units).forEach(id => { const i = document.querySelector('[data-pu="' + id + '"]'); if (i) i.value = f.units[id]; });
+  if ($("pActualIn") && f.actual !== "") $("pActualIn").value = f.actual;
+  if ($("pNote")) $("pNote").value = f.note;
+  planLive();
+}
+function showPlan(kind, date) {
+  openPlan = { kind, date: kind === "stock" ? wkStart(date) : date }; open = null; openRec = null; openDel = null;
+  $("sheet").innerHTML = planHtml();
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  planLive();
+}
+/* מחיקת תכנון או העברה לתאריך אחר */
+function planAction(extra, okMsg, goTo) {
+  const row = planRow(), was = openPlan;
+  document.querySelectorAll("#sheet .btn, #pMoveBtn").forEach(b => b.disabled = true); sync("שומר…");
+  Backend.call("savePlan", Object.assign({ kind: was.kind, date: was.date, rev: row.rev }, extra)).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); showPlan(was.kind, was.date); return; }
+    const d = goTo || was.date; pWeek = wkStart(d); pMonth = d.slice(0, 7); if (pView === "summary") pView = "week"; renderPlan();
+    toast(okMsg + " ✓"); close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); document.querySelectorAll("#sheet .btn, #pMoveBtn").forEach(b => b.disabled = false); planLive(); });
+}
+function savePlanSheet() {
+  const f = planRead(), row = planRow(), was = openPlan;
+  if (f.bad) return toast("מספר היחידות צריך להיות מספר שלם.", true);
+  $("saveBtn").disabled = true; sync("שומר…");
+  Backend.call("savePlan", { kind: was.kind, date: was.date, rev: row ? row.rev : undefined, fields: { units: f.units, actual: f.actual, note: f.note } }).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); showPlan(was.kind, was.date); return; }
+    pWeek = wkStart(was.date); if (pView === "summary") pView = "week"; if (was.kind === "day") pMonth = was.date.slice(0, 7); renderPlan();
+    toast("נשמר ✓"); close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); planLive(); });
+}
+
+/* ---------- דף 5: ספירות מלאי (הגיליון "ספירת מלאי ותיקונים") ---------- */
+let cView = "date", cMonth = "", cGapOnly = false, openCnt = null;      // openCnt = מזהה ספירה, "new" (ספירה שלמה), או "mat:<שם>" (היסטוריה של חומר)
+const kgs = v => (Math.round(v * 100) / 100).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+const daysAgo = s => Math.round((dms(todayStr()) - dms(s)) / 86400000);
+const hasGap = c => c.gap != null && Math.abs(c.gap) >= 0.01;
+function gapHtml(c) {
+  if (c.open) return '<div class="price gap flat">נקודת בסיס</div>';
+  if (c.gap == null) return '<div class="price gap flat">לא במעקב</div>';
+  if (!hasGap(c)) return '<div class="price gap flat">תואם</div>';
+  return `<div class="price gap ${c.gap < 0 ? "less" : "more"}"><span class="num">${c.gap > 0 ? "+" : "−"}${kgs(Math.abs(c.gap))}</span><small>ק״ג ${c.gap < 0 ? "פחות מהצפי" : "יותר מהצפי"}</small></div>`;
+}
+function renderCounts() {
+  const all = D.counts, dates = [...new Set(all.map(c => c.date))].sort().reverse(), lastDate = dates[0] || "";
+  const months = [...new Set(dates.map(d => d.slice(0, 7)))];
+  if (!cMonth || months.indexOf(cMonth) < 0) cMonth = months[0] || "";
+  const lastRows = all.filter(c => c.date === lastDate);
+  $("cLast").textContent = lastDate ? dmy(lastDate) : "–"; $("cGaps").textContent = lastRows.filter(hasGap).length; $("cGapBtn").setAttribute("aria-pressed", cGapOnly);
+  /* לכל חומר במעקב: הספירה האחרונה שלו */
+  const latest = {}; all.forEach(c => { if (!latest[c.material] || c.date >= latest[c.material].date) latest[c.material] = c; });
+  const tracked = D.materials.filter(m => m.kind === "stock" && m.active).map(m => m.name).filter((n, i, a) => a.indexOf(n) === i);
+  const old = tracked.filter(n => !latest[n] || daysAgo(latest[n].date) > 14);
+  $("cOld").textContent = old.length;
+  document.querySelectorAll("[data-cv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cv === cView));
+  const q = $("cq").value.trim();
+  $("cChips").hidden = cView !== "date";
+  if (cView === "material") {
+    const rows = tracked.filter(n => !q || n.indexOf(q) >= 0).map(n => ({ n, c: latest[n] })).sort((a, b) => (a.c ? a.c.date : "") < (b.c ? b.c.date : "") ? -1 : (a.c ? a.c.date : "") > (b.c ? b.c.date : "") ? 1 : a.n.localeCompare(b.n, "he"));
+    $("cCount").textContent = rows.length + " חומרים במעקב מלאי, מהספירה הישנה ביותר";
+    $("cList").innerHTML = rows.map(x => x.c ? `<button class="row" data-cmat="${esc(x.n)}"><div class="name">${esc(x.n)}${daysAgo(x.c.date) > 14 ? '<span class="badge warn">לא נספר ' + daysAgo(x.c.date) + " ימים</span>" : ""}</div>${gapHtml(x.c)}
+        <div class="sub">נספר ${dmy(x.c.date)}: ${kgs(x.c.counted)} ק״ג${x.c.expected != null && !x.c.open ? " · צפי " + kgs(x.c.expected) : ""}</div></button>`
+      : `<button class="row rest" data-cmat="${esc(x.n)}"><div class="name">${esc(x.n)}<span class="badge warn">לא נספר אף פעם</span></div><div class="sub">אין ספירה רשומה</div></button>`).join("") || '<div class="empty">לא נמצא חומר מתאים.</div>';
+    $("cFoot").textContent = "לחיצה על חומר מציגה את כל הספירות שלו.";
+    return;
+  }
+  $("cChips").innerHTML = months.map(m => `<button data-m="${m}" aria-pressed="${!cGapOnly && cMonth === m}">${MONTHS[Number(m.slice(5)) - 1]}</button>`).join("");
+  const rows = (cGapOnly ? lastRows.filter(hasGap) : all.filter(c => c.date.slice(0, 7) === cMonth)).filter(c => !q || c.material.indexOf(q) >= 0)
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : Math.abs(b.gap || 0) - Math.abs(a.gap || 0));
+  $("cCount").textContent = cGapOnly ? rows.length + " פערים בספירה של " + dmy(lastDate) : rows.length + " שורות";
+  let last = "";
+  $("cList").innerHTML = rows.length ? rows.map(c => {
+    let head = "";
+    if (c.date !== last) { const day = all.filter(x => x.date === c.date); head = `<div class="dhead">${dayOf(c.date)} · ${day.length} חומרים · ${day.filter(hasGap).length} עם פער</div>`; last = c.date; }
+    return head + `<button class="row" data-cid="${esc(c.id)}"><div class="name">${esc(c.material)}</div>${gapHtml(c)}
+      <div class="sub">נספר ${kgs(c.counted)} ק״ג${c.expected != null && !c.open ? " · צפי " + kgs(c.expected) : ""}${c.note ? " · " + esc(c.note) : ""}</div></button>`;
+  }).join("") : '<div class="empty">אין ספירות להצגה.</div>';
+  $("cFoot").textContent = "פער הוא ההפרש בין מה שנספר למה שהמערכת חישבה. ספירה מעדכנת את המלאי מהיום שאחריה.";
+}
+const curCnt = () => D.counts.find(c => c.id === openCnt);
+function cntHtml() {
+  const ro = owner() ? "" : "disabled", kinds = k => Object.keys(D.ckinds).map(x => `<option value="${x}"${x === k ? " selected" : ""}>${esc(D.ckinds[x])}</option>`).join("");
+  if (openCnt.indexOf("mat:") === 0) {
+    const name = openCnt.slice(4), hist = D.counts.filter(c => c.material === name).sort((a, b) => a.date < b.date ? 1 : -1);
+    return `<div class="hd"><div><h3>${esc(name)}</h3><small>${hist.length} ספירות</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+      <div class="card"><h4>כל הספירות, מהחדשה לישנה</h4>${hist.length ? `<table class="rec"><tr><th>תאריך</th><th>נספר</th><th>צפי</th><th>פער</th></tr>${hist.map(c =>
+        `<tr><td class="num">${dmy(c.date)}</td><td class="num">${kgs(c.counted)}</td><td class="num">${c.open ? "בסיס" : c.expected == null ? "—" : kgs(c.expected)}</td>
+         <td class="num" style="color:${hasGap(c) ? (c.gap < 0 ? "var(--warn-ink)" : "#506954") : "var(--muted)"}">${c.gap == null ? "—" : hasGap(c) ? (c.gap > 0 ? "+" : "−") + kgs(Math.abs(c.gap)) : "תואם"}</td></tr>`).join("")}</table>` : '<div class="why">אין ספירה רשומה לחומר הזה.</div>'}</div>`;
+  }
+  if (openCnt === "new") {
+    const mats = D.materials.filter(m => m.active && m.kind !== "recipe" && m.kind !== "pack" && m.kind !== "resale").filter((m, i, a) => a.findIndex(x => x.name === m.name) === i)
+      .sort((a, b) => (a.kind === "stock" ? 0 : 1) - (b.kind === "stock" ? 0 : 1) || a.name.localeCompare(b.name, "he"));
+    return `<div class="hd"><div><h3>ספירת מלאי</h3><small>ממלאים רק את מה שנספר. שדה ריק = לא נספר.</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+      <div class="card"><div class="two"><label class="f"><span>תאריך הספירה</span><input id="cDate" type="date" value="${todayStr()}"></label>
+        <label class="f"><span>סוג ספירה</span><select id="cKind">${kinds("regular")}</select></label></div>
+        <label class="f"><span>הערה לספירה (לא חובה)</span><input id="cNote" maxlength="300" autocomplete="off"></label>
+        <div class="why" id="cWhen" style="margin-top:8px"></div></div>
+      <div class="card"><h4>כמה יש מכל חומר, בק״ג</h4><div id="cLines">${mats.map(m => `<div class="cl"><b>${esc(m.name)}<small>${m.stockNow != null ? "לפי המערכת: " + kgs(m.stockNow) + " ק״ג" : "לא במעקב מלאי"}</small></b>
+        <input data-cm="${esc(m.name)}" inputmode="decimal" placeholder="—" aria-label="${esc(m.name)}"></div>`).join("")}</div>
+        <div class="tot" id="cTot"></div></div>
+      <div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור ספירה</button></div>`;
+  }
+  const c = curCnt();
+  return `<div class="hd"><div><h3>${esc(c.material)}</h3><small>${dayOf(c.date)} · ${esc(c.status)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+    <div class="card"><h4>מה נספר</h4>
+      <div class="two">${field("cKg", "כמות שנספרה ק״ג", c.counted, "n", 'inputmode="decimal" ' + ro)}<label class="f"><span>סוג ספירה</span><select id="cKind" ${ro}>${kinds(c.kind)}</select></label></div>
+      <label class="f"><span>הערות</span><textarea id="cNote" maxlength="300" ${ro}>${esc(c.note)}</textarea></label></div>
+    <div class="card"><h4>מול המערכת</h4><div class="kv">
+      <span>צפי לפי המערכת</span><b>${c.open ? "נקודת בסיס, בלי השוואה" : c.expected == null ? esc(c.status) : '<span class="num">' + kgs(c.expected) + "</span> ק״ג"}</b>
+      ${c.gap != null ? `<span>פער</span><b><span class="num">${hasGap(c) ? (c.gap > 0 ? "+" : "−") + kgs(Math.abs(c.gap)) : "0"}</span> ק״ג${c.gapPct != null && hasGap(c) ? " (" + pct1(Math.abs(c.gapPct)) + ")" : ""}</b>` : ""}
+      <span>המלאי מתעדכן מ-</span><b class="num">${dmy(c.effective)}</b></div>
+      <div class="why" style="margin-top:8px">${c.open ? "ספירת פתיחה קובעת את המלאי, בלי להשוות למה שהמערכת חישבה." : hasGap(c) ? "זה פער בין הספירה לחישוב, לא חוסר במלאי. מהתאריך שלמעלה המלאי הוא מה שנספר." : c.gap != null ? "הספירה תואמת לחישוב." : "החומר לא במעקב מלאי, ולכן אין צפי."}</div></div>
+    ${c.at ? `<div class="foot">עודכן ${esc(c.at)}${c.by ? " · " + esc(c.by) : ""}</div>` : ""}
+    ${owner() ? '<div class="btns"><button class="btn del" id="delBtn">מחק</button><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>' : ""}`;
+}
+function cntRead() {
+  if (openCnt === "new") {
+    const items = []; let bad = false;
+    document.querySelectorAll("[data-cm]").forEach(i => { const v = numS(i.value); i.closest(".cl").classList.toggle("on", v !== ""); if (v === "") return; if (Number.isNaN(v) || v < 0) { bad = true; return; } items.push({ material: i.dataset.cm, kg: v }); });
+    return { date: $("cDate").value, kind: $("cKind").value, note: $("cNote").value.trim(), items, bad };
+  }
+  const c = curCnt(), kg = numS($("cKg").value), f = {};
+  if (String(kg) !== String(c.counted)) f.kg = kg;
+  if ($("cKind").value !== c.kind) f.kind = $("cKind").value;
+  if ($("cNote").value.trim() !== c.note) f.note = $("cNote").value.trim();
+  return { fields: f, bad: kg === "" || Number.isNaN(kg) || kg < 0 };
+}
+function cntLive() {
+  if (!openCnt || openCnt.indexOf("mat:") === 0 || !owner()) return;
+  const r = cntRead();
+  if (openCnt === "new") {
+    const kind = D.ckinds[r.kind] || "", same = kind.indexOf("לפני הייצור") >= 0 || (kind.indexOf("פתיחה") >= 0 && kind.indexOf("אחרי הייצור") < 0);
+    $("cWhen").textContent = r.date ? "המלאי יתעדכן לפי הספירה מ-" + dmy(same ? r.date : addDays(r.date, 1)) + (same ? " (אותו יום)." : " (היום שאחרי הספירה).") : "";
+    const again = r.items.filter(it => D.counts.some(c => c.date === r.date && c.material === it.material)).length;
+    $("cTot").innerHTML = `<span>חומרים שנספרו</span><b class="num${r.bad ? " bad" : ""}">${r.bad ? "יש שדה שאינו מספר" : r.items.length}</b>` + (again ? `<span>כבר נספרו באותו תאריך, יתעדכנו</span><b class="num">${again}</b>` : "");
+    $("saveBtn").disabled = r.bad || !r.items.length || !r.date;
+  } else $("saveBtn").disabled = r.bad || !Object.keys(r.fields).length;
+}
+function showCnt(id) {
+  openCnt = id; open = null; openRec = null; openDel = null; openPlan = null;
+  $("sheet").innerHTML = cntHtml();
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  cntLive();
+}
+function saveCnt() {
+  const r = cntRead(), was = openCnt;
+  if (r.bad) return toast("הכמות צריכה להיות מספר, אפס או יותר.", true);
+  const call = was === "new" ? ["saveCounts", { date: r.date, kind: r.kind, note: r.note, items: r.items }] : ["saveCount", { id: was, rev: curCnt().rev, fields: r.fields }];
+  document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = true); sync("שומר…");
+  Backend.call(call[0], call[1]).then(res => {
+    adopt(res);
+    if (res.conflict) { toast(res.conflict, true); showCnt(was); return; }
+    if (was === "new") { cMonth = r.date.slice(0, 7); cGapOnly = false; cView = "date"; renderCounts(); }
+    toast(was === "new" ? "הספירה נרשמה: " + r.items.length + " חומרים ✓" : "נשמר ✓"); close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = false); cntLive(); });
+}
+function removeCnt() {
+  const c = curCnt();
+  document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = true); sync("מוחק…");
+  Backend.call("saveCount", { id: c.id, rev: c.rev, remove: true }).then(res => {
+    adopt(res);
+    if (res.conflict) { toast(res.conflict, true); showCnt(c.id); return; }
+    toast("הספירה נמחקה"); close();
+  }).catch(e => { sync("לא נמחק", true); toast(e.message, true); document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = false); });
+}
+
+/* ---------- דף 6: מלאי וחוסרים (הגיליונות "צריכת חומר גלם" ו"התראת חוסרים") ----------
+   הכול כאן מחושב בשרת (runEngine) מהספירות, מהאספקות, מתכנון הייצור ומהמתכונים. אין מה להזין בדף הזה. */
+let sView = "stock", sFilter = "have";
+function renderStock() {
+  const S = D.stock, today = S.today, q = $("sq").value.trim();
+  const rows = S.rows, will = rows.filter(r => r.firstShort), future = S.shortages.filter(x => x.date >= today);
+  /* שווי המלאי: מלאי היום כפול המחיר הפעיל של כל חומר */
+  const worth = r => { const pr = priceOf(r.name); return pr == null ? 0 : r.now * pr; };
+  $("sValue").textContent = ils(rows.reduce((a, r) => a + worth(r), 0)); $("sShort").textContent = will.length;
+  $("sNext").textContent = future.length ? dmy(future[0].date) : "אין";
+  $("sShortBtn").setAttribute("aria-pressed", sView === "short");
+  document.querySelectorAll("[data-sv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sv === sView));
+  if (sView === "short") {
+    $("sChips").innerHTML = `<button data-sf="future" aria-pressed="${sFilter !== "all"}">מהיום והלאה</button><button data-sf="all" aria-pressed="${sFilter === "all"}">כולל העבר</button>`;
+    const list = (sFilter === "all" ? S.shortages.slice().reverse() : future).filter(x => !q || x.material.indexOf(q) >= 0);
+    $("sCount").textContent = list.length ? list.length + " חוסרים" + (sFilter === "all" ? ", מהחדש לישן" : " לפי תכנון הייצור") : "";
+    let last = "";
+    $("sList").innerHTML = list.length ? list.map(x => {
+      const head = x.date !== last ? `<div class="dhead">${dayOf(x.date)}${x.date === today ? " · היום" : ""}</div>` : ""; last = x.date;
+      return head + `<button class="row" data-smat="${esc(x.material)}"><div class="name">${esc(x.material)}</div>
+        <div class="price gap less"><span class="num">${kgs(x.short)}</span><small>ק״ג חסרים</small></div>
+        <div class="sub">צריך ${kgs(x.planned)} ק״ג · יש ${kgs(x.open + x.deliv)} ק״ג</div></button>`;
+    }).join("") : `<div class="empty">${sFilter === "all" ? "לא נמצאו חוסרים." : "אין חוסרים בתכנון הייצור מהיום והלאה."}</div>`;
+    $("sFoot").textContent = "חוסר הוא של אותו יום בלבד: כמה חסר כדי לייצר את מה שתוכנן. הוא לא נגרר ליום הבא.";
+    return;
+  }
+  if (sFilter !== "have" && sFilter !== "allmat") sFilter = "have";
+  $("sChips").innerHTML = `<button data-sf="have" aria-pressed="${sFilter === "have"}">במלאי או בשימוש</button><button data-sf="allmat" aria-pressed="${sFilter === "allmat"}">כל החומרים</button>`;
+  const list = rows.filter(r => (!q || r.name.indexOf(q) >= 0) && (sFilter === "allmat" || q || r.now > 0.0001 || r.need30 > 0 || r.firstShort))
+    .sort((a, b) => (a.firstShort ? a.firstShort.date : "9") < (b.firstShort ? b.firstShort.date : "9") ? -1 : (a.firstShort ? a.firstShort.date : "9") > (b.firstShort ? b.firstShort.date : "9") ? 1 : a.name.localeCompare(b.name, "he"));
+  $("sCount").textContent = list.length + " חומרים · מלאי פתיחה של היום, " + dmy(today) + " · כמות ושווי";
+  $("sList").innerHTML = list.length ? list.map(r => {
+    const badge = r.firstShort ? `<span class="badge warn">${r.firstShort.date === today ? "חסר היום" : "יחסר ב-" + dmy(r.firstShort.date)}</span>` : "";
+    const sub = r.firstShort ? "חסרים " + kgs(r.firstShort.short) + " ק״ג לייצור של " + dmy(r.firstShort.date)
+      : r.need30 > 0 ? "צריכה ב-30 יום: " + kgs(r.need30) + " ק״ג · מספיק לתכנון" : "אין שימוש בתכנון הקרוב";
+    return `<button class="row" data-smat="${esc(r.name)}"><div class="name">${esc(r.name)}${badge}</div>
+      <div class="price kg${r.now > 0.0001 ? "" : " zero"}"><span class="num">${kgs(r.now)}</span><small>ק״ג${worth(r) >= 1 ? " · " + ils(worth(r)) : ""}</small></div><div class="sub">${esc(sub)}${r.inToday ? " · התקבלו היום " + kgs(r.inToday) : ""}</div></button>`;
+  }).join("") : '<div class="empty">לא נמצא חומר מתאים.</div>';
+  $("sFoot").textContent = "המלאי מחושב מהספירה האחרונה, מהאספקות שנרשמו ומתכנון הייצור. לחיצה על חומר מציגה אותו יום אחרי יום.";
+}
+function showStock(name) {
+  const S = D.stock, r = S.rows.find(x => x.name === name), t = S.dates.indexOf(S.today);
+  if (!r) return;
+  let lastI = Math.min(S.dates.length - 1, t + 14);
+  for (let i = S.dates.length - 1; i > lastI; i--) if (r.planned[i] > 0 || r.deliv[i] || r.short[i] > 0) { lastI = i; break; }
+  const cell = (v, cls) => `<td class="${v ? cls || "" : "z"}">${v ? kgs(v) : "–"}</td>`;
+  let body = "";
+  for (let i = 0; i <= lastI; i++) {
+    const d = S.dates[i];
+    body += `<tr class="${d === S.today ? "today" : ""}${r.short[i] > 0 ? " short" : ""}"><td>${dmy(d)}${d === S.today ? " היום" : ""}</td>${cell(r.open[i])}${cell(r.deliv[i], "in")}${cell(r.planned[i])}
+      <td>${r.short[i] > 0 ? "חסר " + kgs(r.short[i]) : kgs(r.end[i])}</td></tr>`;
+  }
+  const m = D.materials.find(x => x.name === name), lastCount = D.counts.filter(c => c.material === name).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  open = null; openRec = null; openDel = null; openPlan = null; openCnt = "mat:" + name;       // חלון לקריאה בלבד; נסגר כמו השאר
+  $("sheet").innerHTML = `
+  <div class="hd"><div><h3>${esc(name)}</h3><small>${r.firstShort ? "יחסר ב-" + dmy(r.firstShort.date) + ": " + kgs(r.firstShort.short) + " ק״ג" : "מספיק לכל התכנון הקיים"}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  ${r.firstShort ? `<div class="alert">לייצור של ${dayOf(r.firstShort.date)} חסרים ${kgs(r.firstShort.short)} ק״ג. צריך להזמין לפני התאריך הזה, או לשנות את התכנון.</div>` : ""}
+  <div class="card"><h4>מלאי היום</h4>
+    <div class="big"><b class="num">${kgs(r.now)}</b><span>ק״ג בפתיחת היום</span></div>
+    <div class="kv" style="margin-top:8px">
+      ${r.inToday ? `<span>התקבלו היום</span><b><span class="num">${kgs(r.inToday)}</span> ק״ג</b>` : ""}
+      ${m && m.activePrice != null ? `<span>שווי המלאי</span><b class="num">${ils(r.now * m.activePrice)}</b>` : ""}
+      <span>צריכה ב-14 הימים הקרובים</span><b><span class="num">${kgs(r.need14)}</span> ק״ג</b>
+      <span>צריכה ב-30 הימים הקרובים</span><b><span class="num">${kgs(r.need30)}</span> ק״ג</b>
+      <span>ספירה אחרונה</span><b>${lastCount ? '<span class="num">' + kgs(lastCount.counted) + "</span> ק״ג, ב-<span class=\"num\">" + dmy(lastCount.date) + "</span>" : "לא נספר"}</b>
+      ${m && m.pack ? `<span>אריזה</span><b>${esc(m.pack)}${m.packKg ? " · " + kgs(m.packKg) + " ק״ג" : ""}</b>` : ""}
+    </div></div>
+  <div class="card"><h4>יום אחרי יום, בק״ג</h4>
+    <table class="day"><tr><th>יום</th><th>פתיחה</th><th>אספקה</th><th>צריכה</th><th>יתרה</th></tr>${body}</table>
+    <div class="why" style="margin-top:8px">פתיחה + אספקה − צריכה = יתרה. ספירה מחליפה את הפתיחה של היום שאחריה. יתרה לא יורדת מתחת לאפס.</div></div>`;
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+}
+
+/* ---------- דף 7: הזמנות (הגיליון "תכנון הזמנות חודשי") ----------
+   החישוב בשרת (computeOrders), לטווח התאריכים שנבחר. הדף מוסיף חלוקה לפי הספק האחרון של כל חומר, ורשימה להעתקה. */
+let O = null, oQuick = "14", oAll = false, oBusy = 0;
+const ORANGES = [["week", "7 ימים"], ["next", "שבוע הבא"], ["14", "14 יום"], ["30", "30 יום"], ["month", "החודש הבא"]];
+function setOrderRange(q) {
+  const t = todayStr(), ws = wkStart(t);
+  let from = t, to = addDays(t, 13);
+  if (q === "week") { from = t; to = addDays(t, 6); }      /* 7 ימים מהיום. "השבוע" עד שבת נתן בשבת יום אחד בלבד, והטעה. */
+  else if (q === "next") { from = addDays(ws, 7); to = addDays(ws, 13); }
+  else if (q === "30") to = addDays(t, 29);
+  else if (q === "month") { const m = addMonths(t.slice(0, 7), 1); from = m + "-01"; to = addDays(addMonths(m, 1) + "-01", -1); }
+  oQuick = q; $("oFrom").value = from; $("oTo").value = to;
+  loadOrders();
+}
+function loadOrders() {
+  if (!D) return;
+  if (!$("oFrom").value) return setOrderRange(oQuick || "14");
+  const from = $("oFrom").value, to = $("oTo").value, margin = Number($("oMargin").value), my = ++oBusy;
+  if (!from || !to) return;
+  if (to < from) { O = null; $("oList").innerHTML = '<div class="empty">תאריך הסיום לפני תאריך ההתחלה.</div>'; $("oCount").textContent = ""; $("oCopy").hidden = true; return; }
+  $("oCount").textContent = "מחשב…";
+  Backend.call("orders", { from, to, margin }).then(r => { if (my !== oBusy) return; O = r.orders; O.raw = O.rows; renderOrders(); })
+    .catch(e => { if (my !== oBusy) return; $("oList").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; $("oCount").textContent = ""; });
+}
+/* לחומר אחד יכולים להיות כמה ספקים (אריאל, 28/11). לכל חומר: כל הספקים שסיפקו אותו, עם התאריך והמחיר האחרונים של כל אחד, מהחדש לישן. */
+function supplierHistory() {
+  const out = {};
+  D.deliveryList.forEach(d => {
+    if (!(d.kg > 0) || !d.supplier) return;
+    const m = out[d.material] = out[d.material] || {}, x = m[d.supplier] = m[d.supplier] || { supplier: d.supplier, date: "", price: null, times: 0 };
+    x.times++; if (d.date >= x.date) { x.date = d.date; if (d.price != null) x.price = d.price; }
+  });
+  Object.keys(out).forEach(k => out[k] = Object.values(out[k]).sort((a, b) => a.date < b.date ? 1 : -1));
+  return out;
+}
+/* הספק שנבחר לכל חומר בהזמנה. ברירת המחדל: האחרון שסיפק. הבחירה נשמרת במכשיר. */
+const NO_SUP = "בלי ספק קודם";
+let oPick = {}; try { oPick = JSON.parse(localStorage.getItem("moz-production-order-suppliers") || "{}") || {}; } catch (e) {}
+const supplierFor = (material, hist) => oPick[material] || (hist[material] && hist[material][0] ? hist[material][0].supplier : NO_SUP);
+function orderGroups() {
+  const sup = supplierHistory(), groups = {};
+  O.rows.filter(r => r.qty > 0).forEach(r => { const k = supplierFor(r.material, sup); (groups[k] = groups[k] || []).push(r); });
+  return Object.keys(groups).sort((a, b) => groups[b].reduce((x, r) => x + r.cost, 0) - groups[a].reduce((x, r) => x + r.cost, 0)).map(k => ({ supplier: k, rows: groups[k].sort((a, b) => b.cost - a.cost), cost: groups[k].reduce((x, r) => x + r.cost, 0) }));
+}
+const packText = r => !r.wholePacks ? kgs(r.qty) + " ק״ג" : r.sizes.length > 1 ? r.units + " אריזות של " + kgs(r.packKg) + " ק״ג" : r.units + " × " + r.pack + (r.packKg ? " (" + kgs(r.packKg) + " ק״ג)" : "");
+/* חומר יכול להגיע בכמה גדלי אריזה (אריאל, 28/11: אוכמניות ב-13.6 וב-10 ק״ג). הגדלים נלקחים מהאספקות שנרשמו ומהמחירון,
+   ובכל שורת הזמנה בוחרים לפי איזה גודל לעגל. העיגול והעלות מחושבים מחדש כאן, באותו כלל של השרת. הבחירה נשמרת במכשיר. */
+let oPack = {}; try { oPack = JSON.parse(localStorage.getItem("moz-production-order-packs") || "{}") || {}; } catch (e) {}
+function packSizes() {
+  const out = {};
+  D.deliveryList.forEach(d => { if (d.kg > 0 && d.packKg > 0) (out[d.material] = out[d.material] || {})[d.packKg] = 1; });
+  return out;
+}
+function applyPacks() {
+  const hist = packSizes();
+  O.rows = O.raw.map(r => {
+    const set = Object.assign({}, hist[r.material] || {}); if (r.packKg > 0) set[r.packKg] = 1;
+    const sizes = Object.keys(set).map(Number).sort((a, b) => b - a), pick = sizes.indexOf(Number(oPack[r.material])) >= 0 ? Number(oPack[r.material]) : r.packKg;
+    const x = Object.assign({}, r, { sizes });
+    if (r.net > 0 && pick > 0 && pick !== r.packKg) { x.packKg = pick; x.wholePacks = true; x.units = Math.ceil(r.net / pick - 1e-9); x.qty = x.units * pick; x.cost = x.qty * r.price; }
+    return x;
+  });
+  O.total = O.rows.reduce((a, r) => a + r.cost, 0);
+}
+function renderOrders() {
+  if (!O) return;
+  applyPacks();
+  const buy = O.rows.filter(r => r.qty > 0), covered = O.rows.filter(r => r.qty === 0 && r.need > 0), groups = orderGroups();
+  $("oCost").textContent = ils(O.total); $("oItems").textContent = buy.length; $("oSup").textContent = groups.filter(g => g.supplier !== NO_SUP).length;
+  $("oChips").innerHTML = ORANGES.map(x => `<button data-oq="${x[0]}" aria-pressed="${oQuick === x[0]}">${x[1]}</button>`).join("") +
+    (covered.length ? `<button data-oall="1" aria-pressed="${oAll}">הצג גם את מה שמספיק (${covered.length})</button>` : "");
+  const days = Math.round((dms(O.to) - dms(O.from)) / 86400000) + 1;
+  $("oCount").textContent = dmy(O.from) + " עד " + dmy(O.to) + " · " + days + " ימים" + (O.margin ? " · מרווח ביטחון " + Math.round(O.margin * 100) + "%" : "");
+  const nMat = n => n === 1 ? "חומר אחד" : n + " חומרים";
+  const row = r => `<button class="row wrap" data-smat="${esc(r.material)}"><div class="name">${esc(r.material)}</div>
+    <div class="price kg"><span class="num">${r.qty > 0 ? ils(r.cost) : "מספיק"}</span><small>${r.qty > 0 ? kgs(r.qty) + " ק״ג" : "אין צורך להזמין"}</small></div>
+    <div class="sub">${r.qty > 0 ? esc(packText(r)) + " · " : ""}צריך ${kgs(r.need)} · יש ${kgs(r.open)}${r.countedFrom ? " (לפי ספירה)" : ""}${r.moves ? " · נרשם בטווח " + kgs(r.moves) : ""}</div></button>`;
+  const hist = supplierHistory();
+  const chooser = r => {
+    const known = hist[r.material] || [], cur = supplierFor(r.material, hist), names = known.map(x => x.supplier);
+    const others = D.suppliers.filter(n => names.indexOf(n) < 0);
+    const label = x => x.supplier + (x.price != null ? " · ₪" + money(x.price) : "") + " · " + dmy(x.date);
+    const sizeSel = r.sizes.length > 1 ? `<span>אריזה:</span><select data-opack="${esc(r.material)}" aria-label="גודל אריזה עבור ${esc(r.material)}" style="flex:0 0 96px">${r.sizes.map(k => `<option value="${k}"${k === r.packKg ? " selected" : ""}>${kgs(k)} ק״ג</option>`).join("")}</select>` : "";
+    return `<div class="osup">${sizeSel}<span>ספק:</span><select data-osup="${esc(r.material)}" aria-label="ספק עבור ${esc(r.material)}">
+      ${known.length ? `<optgroup label="סיפקו את ${esc(r.material)} (מחיר ותאריך אחרונים)">${known.map(x => `<option value="${esc(x.supplier)}"${x.supplier === cur ? " selected" : ""}>${esc(label(x))}</option>`).join("")}</optgroup>` : ""}
+      <optgroup label="ספקים אחרים">${cur !== NO_SUP && names.indexOf(cur) < 0 && others.indexOf(cur) < 0 ? `<option selected>${esc(cur)}</option>` : ""}${others.map(n => `<option${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("")}${cur === NO_SUP ? `<option selected value="">${NO_SUP}</option>` : ""}</optgroup></select></div>`;
+  };
+  let html = groups.map(g => `<div class="shead">${esc(g.supplier)}<span>${nMat(g.rows.length)} · ${ils(g.cost)}</span></div>` + g.rows.map(r => row(r) + chooser(r)).join("")).join("");
+  if (!buy.length) html = `<div class="empty">${O.rows.some(r => r.need > 0) ? "יש מספיק מלאי לכל הייצור שמתוכנן בטווח הזה." : "אין ייצור מתוכנן בטווח הזה, ולכן אין מה להזמין."}</div>`;
+  if (oAll && covered.length) html += `<div class="shead">יש מספיק במלאי<span>${nMat(covered.length)}</span></div>` + covered.map(row).join("");
+  $("oList").innerHTML = html; $("oCopy").hidden = !buy.length;
+  $("oFoot").textContent = "כמות להזמנה = הצריכה בטווח פחות המלאי בפתיחת היום הראשון ופחות אספקות שכבר נרשמו בטווח, מעוגל למעלה לאריזה שלמה. הספק שמוצג הוא האחרון שסיפק את החומר, ואפשר להחליף אותו בכל שורה. העלות מחושבת לפי המחיר הפעיל במחירון.";
+}
+function ordersText() {
+  const lines = ["הזמנות חומרי גלם, " + dmy(O.from) + " עד " + dmy(O.to)];
+  orderGroups().forEach(g => { lines.push("", g.supplier + ":"); g.rows.forEach(r => lines.push("- " + r.material + ": " + packText(r) + (r.wholePacks ? ", סה״כ " + kgs(r.qty) + " ק״ג" : ""))); });
+  return lines.join("\n");
+}
+function copyOrders() {
+  const text = ordersText(), done = () => toast("הרשימה הועתקה ✓");
+  const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("לא הצלחתי להעתיק", true); } ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+/* ---------- דף 8: עבודה יומית והדפסות (הגיליון "עבודה יומית" וארבעת דפי ההדפסה) ----------
+   החישוב בשרת (computeDaily), לתאריך שנבחר. הדף מוסיף: סימון "בוצע" (נשמר במכשיר), בחירת גודל קרטון, הודעות להעתקה, ותצוגת הדפסה. */
+let W = null, WM = null, wBusy = 0, wPacks = {}, wDone = {};
+try { wPacks = JSON.parse(localStorage.getItem("moz-production-daily-packs") || "{}") || {}; } catch (e) {}
+try { wDone = JSON.parse(localStorage.getItem("moz-production-daily-done") || "{}") || {}; } catch (e) {}
+const prodDays = () => D.plan.days.filter(d => d.total > 0).map(d => d.date);
+const dayLong = s => dayOf(s) + "/" + s.slice(0, 4);
+const nUnits = v => Math.round(v).toLocaleString("he-IL");
+const wq = v => v < 1 ? Math.round(v * 1000).toLocaleString("he-IL") + " גרם" : kgs(v) + " ק״ג";      // לטבח: כמות קטנה בגרמים
+function loadDaily() {
+  if (!D) return;
+  if (!$("wDate").value) { const t = todayStr(); $("wDate").value = prodDays().find(d => d >= t) || t; }
+  const date = $("wDate").value, my = ++wBusy;
+  if (!date) return;
+  Backend.call("daily", { date, packs: wPacks }).then(r => { if (my !== wBusy) return; W = r.daily; WM = r.messages; renderDaily(); })
+    .catch(e => { if (my !== wBusy) return; W = null; $("wBody").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; });
+}
+function setDaily(date) { if (!date) return; $("wDate").value = date; loadDaily(); window.scrollTo(0, 0); }
+/* "מיכל גדול, סבב אחד" / "קאטר, 3 סבבים: 2 של 140 ועוד 20" */
+function roundsText(s) {
+  const n = s.rounds.length, last = s.rounds[n - 1], full = s.rounds.filter(x => x === s.batch).length;
+  if (n === 1) return s.vessel + ", סבב אחד";
+  return s.vessel + ", " + n + " סבבים" + (last === s.batch ? " של " + nUnits(s.batch) + " יח׳" : ": " + (full === 1 ? "אחד" : full) + " של " + nUnits(s.batch) + " ועוד " + nUnits(last) + " יח׳");
+}
+/* עמודות המתכון לטבח: סבבים זהים ברצף מתאחדים לעמודה אחת */
+function roundCols(s) {
+  const cols = [];
+  s.rounds.forEach((u, i) => { const c = cols[cols.length - 1]; if (c && c.units === u) c.to = i + 1; else cols.push({ units: u, from: i + 1, to: i + 1, at: i }); });
+  return cols.map(c => Object.assign(c, { label: s.rounds.length === 1 ? "סבב אחד" : c.from === c.to ? "סבב " + c.from : "סבבים " + c.from + " עד " + c.to + " (כל אחד)" }));
+}
+const lineKey = l => W.date + "|" + l.when + "|" + l.name + "|" + l.form;
+/* "1 קרטונים" -> "קרטון אחד" */
+const ONE = { "קרטונים": "קרטון אחד", "דליים": "דלי אחד", "שקים": "שק אחד", "יחידות": "יחידה אחת", "ליטרים": "ליטר אחד" };
+const nice = t => String(t || "").replace(/(^|[^\d.])1 (קרטונים|דליים|שקים|יחידות|ליטרים)/g, (m, a, w) => a + ONE[w]).replace(/^1 דלי, /, "דלי אחד, ");
+const lineQty = l => l.count != null ? nice(l.count + " " + l.word) : kgs(l.kg) + " ק״ג";
+const lineName = l => l.name + (l.form ? " " + l.form : "");
+function sizeChoices(l) {
+  if (l.form || !l.round) return [];
+  /* גדלים לבחירה: יחידת העיגול הנוכחית, משקל האריזה במחירון, ומשקל אריזה שהוקלד באספקה. לא גודל שנגזר מסוג האריזה (שקי 2 ק״ג של בננה יוצאים בקרטונים). */
+  const set = {}; set[l.round] = 1; if (l.base > 1) set[l.base] = 1;
+  const m = D.materials.find(x => x.name === l.name); if (m && m.packKg > 1) set[m.packKg] = 1;
+  D.deliveryList.forEach(x => { if (x.material === l.name && x.kg > 0 && x.packKgIn > 1) set[x.packKgIn] = 1; });
+  const out = Object.keys(set).map(Number).filter(x => x > 1).sort((a, b) => a - b);
+  return out.length > 1 ? out : [];
+}
+function dwLine(l) {
+  const k = lineKey(l), done = !!wDone[k], sizes = sizeChoices(l);
+  return `<label class="dw-l${done ? " done" : ""}"><input type="checkbox" data-wdone="${esc(k)}"${done ? " checked" : ""} aria-label="בוצע: ${esc(lineName(l))}">
+    <span class="nm">${esc(l.name)}${l.form ? " <small>" + l.form + "</small>" : ""}</span>
+    <span class="q">${l.count === 1 ? ONE[l.word] : l.count != null ? '<span class="num">' + l.count + "</span> " + l.word : '<span class="num">' + kgs(l.kg) + "</span> ק״ג"}${l.count != null ? '<small><span class="num">' + kgs(l.kg) + "</span> ק״ג</small>" : ""}</span>
+    <span class="nt">${esc(l.pack)}${l.note ? " · " + esc(l.note) : ""}</span></label>` +
+    (sizes.length ? `<label class="osup"><span>גודל האריזה של ${esc(l.name)}:</span><select data-wpack="${esc(l.name)}" aria-label="גודל האריזה של ${esc(l.name)}">${sizes.map(x => `<option value="${x}"${x === l.round ? " selected" : ""}>${kgs(x)} ק״ג</option>`).join("")}</select></label>` : "");
+}
+function renderDaily() {
+  if (!W) return;
+  const d = W, t = todayStr(), days = prodDays(), prev = days.filter(x => x < d.date).pop(), next = days.find(x => x > d.date);
+  $("wPrev").disabled = !prev; $("wNext").disabled = !next; $("wPrev").dataset.d = prev || ""; $("wNext").dataset.d = next || "";
+  const quick = [[t, "היום"], [addDays(t, 1), "מחר"]].concat(days.filter(x => x > addDays(t, 1)).slice(0, 5).map(x => [x, dayOf(x).replace("יום ", "")]));
+  $("wChips").innerHTML = quick.map(q => `<button data-wd="${q[0]}" aria-pressed="${q[0] === d.date}">${q[1]}${days.indexOf(q[0]) >= 0 && q[1].length < 5 ? " · ייצור" : ""}</button>`).join("");
+  const sec = (title, sub) => `<div class="shead">${title}<span>${sub || ""}</span></div>`;
+  let h = "";
+  if (!d.shakes.length) h += `<div class="empty">אין ייצור מתוכנן ב${dayOf(d.date)}.${next ? " יום הייצור הבא: " + dayOf(next) + "." : ""}</div>`;
+  else {
+    h += `<div class="card"><h4>מה מייצרים · ${dayOf(d.date)}</h4>` + d.shakes.map(s => `<div class="dw-s"><b>${esc(s.name)}</b><span class="u"><span class="num">${nUnits(s.units)}</span> יח׳</span><small>${roundsText(s)} · <span class="num">${kgs(s.kg)}</span> ק״ג</small></div>`).join("") +
+      (d.shakes.length > 1 ? `<div class="tot"><span>סה״כ ליום</span><span><span class="num">${nUnits(d.units)}</span> יח׳ · <span class="num">${kgs(d.kg)}</span> ק״ג</span></div>` : "") + "</div>";
+    if (d.shortages.length) h += `<div class="dw-alert">חסר במלאי ליום הזה: ${d.shortages.map(x => esc(x.material) + ' (<span class="num">' + kgs(x.short) + "</span> ק״ג)").join(", ")}.</div>`;
+    d.both.forEach(b => { h += `<div class="dw-note">${esc(b.name)}: יש במלאי גם מחית וגם פרי. בייצור משתמשים ב-<span class="num">${kgs(b.puree)}</span> ק״ג מחית וב-<span class="num">${kgs(b.fruit)}</span> ק״ג פרי.</div>`; });
+  }
+  if (d.two.length) h += sec("להוציא יומיים לפני", "לייצור של " + dayOf(d.forTwo)) + '<div class="list">' + d.two.map(dwLine).join("") + "</div>";
+  if (d.shakes.length) {
+    h += sec("הפשרות ערב", "מוציאים ב" + dayOf(addDays(d.date, -1)) + " בערב") + (d.evening.length ? '<div class="list">' + d.evening.map(dwLine).join("") + "</div>" : '<div class="dw-none">אין מה להוציא בערב.</div>');
+    h += sec("הפשרות בוקר", dayOf(d.date) + " בבוקר") + (d.morning.length ? '<div class="list">' + d.morning.map(dwLine).join("") + "</div>" : '<div class="dw-none">אין מה להוציא בבוקר.</div>');
+    h += sec("כל חומרי הגלם ליום", d.materials.length + " חומרים") + '<div class="list">' + d.materials.map(m => `<div class="dw-l plain"><span class="nm">${esc(m.name)}</span>
+      <span class="q">${m.text ? esc(nice(m.text)) : '<span class="num">' + kgs(m.take) + "</span> ק״ג"}${m.text ? '<small><span class="num">' + kgs(m.take) + "</span> ק״ג</small>" : ""}</span>
+      <span class="nt">לפי המתכון <span class="num">${kgs(m.need)}</span> ק״ג · ${m.frozen ? "מהמקפיא" : "מהמזווה"}${m.note ? " · " + esc(m.note) : ""}</span></div>`).join("") + "</div>";
+    d.shakes.forEach(s => {
+      const cols = roundCols(s);
+      h += sec("מתכון לטבח: " + esc(s.name), roundsText(s)) + `<div class="cmpwrap"><table class="cmp"><thead><tr><th>חומר גלם</th><th>אחוז</th>${cols.map(c => `<th>${c.label}<br><span class="num">${nUnits(c.units)}</span> יח׳</th>`).join("")}${s.rounds.length > 1 ? '<th class="t">סה״כ ליום</th>' : ""}</tr></thead><tbody>` +
+        s.lines.map(l => `<tr><td>${esc(l.m)}</td><td><span class="num">${(Math.round(l.p * 10000) / 100)}%</span></td>${cols.map(c => `<td><b>${wq(l.kg[c.at])}</b></td>`).join("")}${s.rounds.length > 1 ? '<td class="t">' + wq(l.total) + "</td>" : ""}</tr>`).join("") + "</tbody></table></div>";
+    });
+  }
+  if (d.shakes.length || d.two.length) h += sec("הדפסה והודעות", "") + `<div class="dw-acts"><button class="main" data-wprint="all">הדפסה: כל הדפים לעובדים</button>
+    <button data-wprint="eve">הדפסה: הפשרות ערב</button><button data-wprint="mor">הדפסה: בוקר ייצור</button><button data-wprint="cook">הדפסה: מתכון לטבח</button><span></span>
+    <button class="msg" data-wmsg="eve">העתק הודעת ערב</button><button class="msg" data-wmsg="mor">העתק הודעת בוקר</button><button class="msg" data-wmsg="cook">העתק הודעה לטבח</button></div>`;
+  $("wBody").innerHTML = h;
+  $("wFoot").textContent = "הכמויות מחושבות מתכנון הייצור, מהמתכונים ומכללי ההפשרה שבמחירון, ומעוגלות למעלה לאריזות שלמות. סימוני \"בוצע\" נשמרים במכשיר הזה בלבד.";
+}
+/* ---- דפי ההדפסה: ערב, בוקר, מתכון לטבח, והכול ---- */
+function paperHead(title) {
+  const d = W;
+  return `<h1>${title}</h1><div class="pd">ייצור: ${dayLong(d.date)}</div>` + (d.shakes.length ? `<table><thead><tr><th>שייק</th><th class="c">יחידות</th><th class="c">ק״ג מוצר</th><th>סבבים</th></tr></thead><tbody>` +
+    d.shakes.map(s => `<tr><td><b>${esc(s.name)}</b></td><td class="c">${nUnits(s.units)}</td><td class="c">${kgs(s.kg)}</td><td>${roundsText(s)}</td></tr>`).join("") + "</tbody></table>" : "") +
+    d.both.map(b => `<div class="pwarn">${esc(b.name)}: יש במלאי גם מחית וגם פרי. בייצור: ${kgs(b.puree)} ק״ג מחית ו-${kgs(b.fruit)} ק״ג פרי.</div>`).join("");
+}
+function thawTable(lines) {
+  return `<table><thead><tr><th class="c">בוצע</th><th>חומר גלם</th><th>כמה להוציא</th><th class="c">ק״ג</th><th>אריזה</th><th>הערה</th></tr></thead><tbody>` +
+    lines.map(l => `<tr><td class="bx">☐</td><td><b>${esc(lineName(l))}</b></td><td class="q">${lineQty(l)}</td><td class="c">${kgs(l.kg)}</td><td class="sm">${esc(l.pack)}</td><td class="sm">${esc(l.note)}</td></tr>`).join("") + "</tbody></table>";
+}
+function paperEve() {
+  const d = W;
+  return `<div class="paper">${paperHead("הפשרות ערב")}` +
+    (d.two.length ? `<h2>להוציא יומיים לפני (לייצור של ${dayLong(d.forTwo)})</h2>` + thawTable(d.two) : "") +
+    `<h2>להוציא ב${dayOf(addDays(d.date, -1))} בערב</h2>` + (d.evening.length ? thawTable(d.evening) : '<div class="pnone">אין הפשרות ערב ליום הזה.</div>') + "</div>";
+}
+function paperMor() {
+  const d = W;
+  return `<div class="paper">${paperHead("בוקר ייצור: הפשרות והכנת חומרי גלם")}<h2>להוציא להפשרה בבוקר</h2>` + (d.morning.length ? thawTable(d.morning) : '<div class="pnone">אין הפשרות בוקר. מה שצריך יצא אתמול בערב.</div>') +
+    `<h2>כל חומרי הגלם ליום הייצור</h2><table><thead><tr><th class="c">בוצע</th><th>חומר גלם</th><th>כמה להביא</th><th class="c">ק״ג</th><th class="c">לפי המתכון</th><th>מאיפה</th><th>הערה</th></tr></thead><tbody>` +
+    d.materials.map(m => `<tr><td class="bx">☐</td><td><b>${esc(m.name)}</b></td><td class="q">${m.text ? esc(nice(m.text)) : kgs(m.take) + " ק״ג"}</td><td class="c">${kgs(m.take)}</td><td class="c">${kgs(m.need)}</td><td class="sm">${m.frozen ? "מקפיא" : "מזווה"}</td><td class="sm">${esc(m.note)}</td></tr>`).join("") + "</tbody></table></div>";
+}
+function paperCook() {
+  const d = W;
+  return `<div class="paper"><h1>מתכון עבודה לטבח לפי סבבים</h1><div class="pd">ייצור: ${dayLong(d.date)}</div>` +
+    d.both.map(b => `<div class="pwarn">${esc(b.name)}: יש במלאי גם מחית וגם פרי. בייצור: ${kgs(b.puree)} ק״ג מחית ו-${kgs(b.fruit)} ק״ג פרי.</div>`).join("") +
+    d.shakes.map(s => {
+      const cols = roundCols(s);
+      return `<h2>${esc(s.name)} · ${nUnits(s.units)} יח׳ · ${roundsText(s)}</h2><table><thead><tr><th>חומר גלם</th><th class="c">אחוז</th>${cols.map(c => `<th class="c">${c.label}<br>${nUnits(c.units)} יח׳</th>`).join("")}${s.rounds.length > 1 ? '<th class="c">סה״כ ליום</th>' : ""}</tr></thead><tbody>` +
+        s.lines.map(l => `<tr><td><b>${esc(l.m)}</b></td><td class="c">${Math.round(l.p * 10000) / 100}%</td>${cols.map(c => `<td class="q c">${wq(l.kg[c.at])}</td>`).join("")}${s.rounds.length > 1 ? '<td class="c">' + wq(l.total) + "</td>" : ""}</tr>`).join("") + "</tbody></table>";
+    }).join("") + `<div class="pfoot"><b>לפני שמתחילים:</b> ☐ כל חומרי הגלם ליד העמדה &nbsp; ☐ מיכל נקי ומוכן &nbsp; ☐ שקילה לפי המתכון &nbsp; ☐ לא מתחילים סבב נוסף בלי לוודא חומרי גלם</div></div>`;
+}
+const PAPERS = { eve: ["הפשרות ערב", paperEve], mor: ["בוקר ייצור", paperMor], cook: ["מתכון לטבח", paperCook] };
+function openPrint(kind) {
+  if (!W) return;
+  const kinds = kind === "all" ? ["eve", "mor", "cook"] : [kind];
+  $("pvBody").innerHTML = kinds.map(k => PAPERS[k][1]()).join("");
+  $("pvTitle").textContent = (kind === "all" ? "כל הדפים לעובדים, " + kinds.length + " עמודים" : PAPERS[kind][0]) + " · " + dayOf(W.date);
+  $("printView").hidden = false; $("printView").scrollTop = 0;
+}
+function closePrint() { $("printView").hidden = true; $("pvBody").innerHTML = ""; }
+/* ---- הודעות להעתקה (וואטסאפ). הטקסט נבנה בשרת (dailyMessages), אותו טקסט שהבוט מקבל בפעולה messages ---- */
+const dailyMsg = kind => (WM || {})[kind === "eve" ? "evening" : kind === "mor" ? "morning" : "cook"] || "";
+function copyDaily(kind) {
+  const text = dailyMsg(kind), done = () => toast("ההודעה הועתקה ✓");
+  if (!text) return toast("אין מה לשלוח ליום הזה.", true);
+  const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("לא הצלחתי להעתיק", true); } ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+const cur = () => D.materials.find(m => m.id === open);
+const numVal = id => { const el = $(id); if (!el) return undefined; const s = el.value.trim().replace(",", "."); if (s === "") return ""; const n = Number(s); return isFinite(n) ? n : NaN; };
+function collect(m) {                       // רק מה שהשתנה
+  const f = {}, put = (k, v, old) => { if (v !== undefined && String(v) !== String(old == null ? "" : old)) f[k] = v; };
+  put("baseInput", numVal("fBase"), m.baseInput);
+  if ($("fAvg") && $("fAvg").checked !== m.useAvg) f.useAvg = $("fAvg").checked;
+  put("pack", $("fPack").value.trim(), m.pack); put("packKg", numVal("fPackKg"), m.packKg); put("round", numVal("fRound"), m.round);
+  put("thaw", $("fThaw").value, m.thaw || "לא רלוונטי"); put("thawNote", $("fThawNote").value.trim(), m.thawNote);
+  put("unitSize", numVal("fUnitSize"), m.unitSize); put("unitType", $("fUnitType").value.trim(), m.unitType);
+  put("unitNote", $("fUnitNote").value.trim(), m.unitNote); put("note", $("fNote").value.trim(), m.note);
+  if ($("fActive").checked !== m.active) f.active = $("fActive").checked;
+  return f;
+}
+function show(id) {
+  open = id;
+  $("sheet").innerHTML = id === "new" ? newHtml() : sheetHtml(cur());
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  if (id === "new") $("nName").focus();
+}
+function close() { open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
+function dirtyCheck() { if (open && open !== "new" && owner()) $("saveBtn").disabled = !Object.keys(collect(cur())).length; }
+
+function save() {
+  const btn = $("saveBtn");
+  let action, payload, okMsg;
+  if (open === "new") {
+    const name = $("nName").value.trim(), base = numVal("nBase");
+    if (name.length < 2) return toast("צריך שם לחומר הגלם.", true);
+    if (Number.isNaN(base)) return toast("המחיר צריך להיות מספר.", true);
+    action = "addMaterial"; payload = { name, kind: $("nKind").value, fields: base === "" ? {} : { baseInput: base } }; okMsg = "נוסף: " + name;
+  } else {
+    const m = cur(), f = collect(m);
+    if (Object.values(f).some(v => Number.isNaN(v))) return toast("יש שדה שצריך להיות מספר.", true);
+    action = "saveMaterial"; payload = { id: m.id, rev: m.rev, fields: f }; okMsg = "נשמר ✓";
+  }
+  btn.disabled = true; sync("שומר…");
+  const was = open;
+  Backend.call(action, payload).then(r => {
+    adopt(r);
+    if (r.conflict) { toast(r.conflict, true); show(was); return; }
+    toast(okMsg);
+    if (was === "new") { const m = D.materials.find(x => x.name === payload.name); m ? show(m.id) : close(); } else close();
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); btn.disabled = false; });
+}
+
+$("list").addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) show(b.dataset.id); });
+$("chips").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; render(); } });
+$("tWarnBtn").addEventListener("click", () => { filter = filter === "warn" ? "all" : "warn"; render(); });
+$("q").addEventListener("input", render);
+$("addBtn").addEventListener("click", () => page === "recipes" ? showRec("new") : page === "deliveries" ? showDel("new") : page === "plan" ? showPlan("day", todayStr()) : page === "counts" ? showCnt("new") : show("new"));
+$("cList").addEventListener("click", e => { const b = e.target.closest("[data-cid],[data-cmat]"); if (b) showCnt(b.dataset.cid || "mat:" + b.dataset.cmat); });
+$("cSeg").addEventListener("click", e => { const b = e.target.closest("[data-cv]"); if (b) { cView = b.dataset.cv; renderCounts(); } });
+$("cChips").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) { cMonth = b.dataset.m; cGapOnly = false; renderCounts(); } });
+$("cGapBtn").addEventListener("click", () => { cGapOnly = !cGapOnly; cView = "date"; renderCounts(); });
+$("cq").addEventListener("input", renderCounts);
+$("sList").addEventListener("click", e => { const b = e.target.closest("[data-smat]"); if (b) showStock(b.dataset.smat); });
+$("sSeg").addEventListener("click", e => { const b = e.target.closest("[data-sv]"); if (b) { sView = b.dataset.sv; renderStock(); } });
+$("sChips").addEventListener("click", e => { const b = e.target.closest("[data-sf]"); if (b) { sFilter = b.dataset.sf; renderStock(); } });
+$("sShortBtn").addEventListener("click", () => { sView = sView === "short" ? "stock" : "short"; renderStock(); });
+$("sq").addEventListener("input", renderStock);
+["oFrom", "oTo", "oMargin"].forEach(id => $(id).addEventListener("change", () => { oQuick = ""; loadOrders(); }));
+$("oChips").addEventListener("click", e => { const b = e.target.closest("[data-oq],[data-oall]"); if (!b) return; if (b.dataset.oall) { oAll = !oAll; renderOrders(); } else setOrderRange(b.dataset.oq); });
+$("oList").addEventListener("click", e => { const b = e.target.closest("[data-smat]"); if (b) showStock(b.dataset.smat); });
+$("oCopy").addEventListener("click", copyOrders);
+$("wDate").addEventListener("change", loadDaily);
+$("wPrev").addEventListener("click", e => setDaily(e.currentTarget.dataset.d));
+$("wNext").addEventListener("click", e => setDaily(e.currentTarget.dataset.d));
+$("wChips").addEventListener("click", e => { const b = e.target.closest("[data-wd]"); if (b) setDaily(b.dataset.wd); });
+$("wBody").addEventListener("click", e => { const b = e.target.closest("[data-wprint],[data-wmsg]"); if (!b) return; if (b.dataset.wprint) openPrint(b.dataset.wprint); else copyDaily(b.dataset.wmsg); });
+$("wBody").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.wdone != null) {
+    if (t.checked) wDone[t.dataset.wdone] = todayStr(); else delete wDone[t.dataset.wdone];
+    const old = addDays(todayStr(), -14); Object.keys(wDone).forEach(k => { if (!(wDone[k] >= old)) delete wDone[k]; });      // סימון נמחק שבועיים אחרי שסומן
+    try { localStorage.setItem("moz-production-daily-done", JSON.stringify(wDone)); } catch (err) {}
+    t.closest(".dw-l").classList.toggle("done", t.checked);
+  } else if (t.dataset.wpack != null) {
+    wPacks[t.dataset.wpack] = Number(t.value);
+    try { localStorage.setItem("moz-production-daily-packs", JSON.stringify(wPacks)); } catch (err) {}
+    loadDaily();
+  }
+});
+$("pvPrint").addEventListener("click", () => window.print());
+$("pvClose").addEventListener("click", closePrint);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("printView").hidden) closePrint(); });
+$("oList").addEventListener("change", e => {
+  const t = e.target; if (!t.dataset) return;
+  if (t.dataset.osup != null) { if (t.value) oPick[t.dataset.osup] = t.value; else delete oPick[t.dataset.osup]; try { localStorage.setItem("moz-production-order-suppliers", JSON.stringify(oPick)); } catch (err) {} }
+  else if (t.dataset.opack != null) { oPack[t.dataset.opack] = Number(t.value); try { localStorage.setItem("moz-production-order-packs", JSON.stringify(oPack)); } catch (err) {} }
+  else return;
+  renderOrders();
+});
+$("pList").addEventListener("click", e => { const b = e.target.closest("[data-day],[data-stock]"); if (b) showPlan(b.dataset.day ? "day" : "stock", b.dataset.day || b.dataset.stock); });
+$("pSeg").addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (b) { pView = b.dataset.pv; renderPlan(); } });
+const pStep = n => { if (pView === "month") pMonth = addMonths(pMonth, n); else pWeek = addDays(pWeek, 7 * n); renderPlan(); };
+$("pPrev").addEventListener("click", () => pStep(-1));
+$("pNext").addEventListener("click", () => pStep(1));
+$("pLabel").addEventListener("click", () => { pWeek = wkStart(todayStr()); pMonth = todayStr().slice(0, 7); renderPlan(); });
+$("dList").addEventListener("click", e => { const b = e.target.closest("[data-did]"); if (b) showDel(b.dataset.did); });
+$("dChips").addEventListener("click", e => { const b = e.target.closest("[data-m],[data-unit]"); if (!b) return; if (b.dataset.unit) dUnit = b.dataset.unit; else { dMonth = b.dataset.m; dWarnOnly = false; } renderDeliveries(); });
+$("dSeg").addEventListener("click", e => { const b = e.target.closest("[data-dv]"); if (b) { dView = b.dataset.dv; renderDeliveries(); } });
+$("dWarnBtn").addEventListener("click", () => { dWarnOnly = !dWarnOnly; dView = "list"; renderDeliveries(); });
+$("dq").addEventListener("input", renderDeliveries);
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("[data-page]"); if (b) setPage(b.dataset.page); });
+$("rList").addEventListener("click", e => { const b = e.target.closest("[data-rid],[data-mat]"); if (b) showRec(b.dataset.rid || "mat:" + b.dataset.mat); });
+document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) { rView = b.dataset.rv; renderRecipes(); } });
+$("rWarnBtn").addEventListener("click", () => { rWarnOnly = !rWarnOnly; rView = "recipe"; renderRecipes(); });
+$("rq").addEventListener("input", renderRecipes);
+$("scrim").addEventListener("click", e => { if (e.target === $("scrim")) close(); });
+$("sheet").addEventListener("click", e => {
+  const id = e.target.id, t = e.target;
+  if (id === "xBtn" || id === "cancelBtn") return close();
+  if (id === "saveBtn") return openCnt ? saveCnt() : openPlan ? savePlanSheet() : openDel ? saveDel(false) : openRec ? saveRec() : save();
+  if (openCnt) {
+    if (id === "delBtn") { if (t.classList.contains("sure")) return removeCnt(); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; }
+    return;
+  }
+  if (openPlan) {
+    if (t.dataset.q != null) { const inp = document.querySelector('[data-pu="' + t.dataset.for + '"]'); inp.value = t.dataset.q === "0" ? "" : t.dataset.q; planLive(); }
+    else if (id === "pDelBtn") { if (t.classList.contains("sure")) return planAction({ remove: true }, "התכנון נמחק"); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; }
+    else if (id === "pMoveBtn") {
+      const to = $("pMoveTo").value;
+      if (!to || to === openPlan.date) return toast("בוחרים תאריך אחר.", true);
+      if (!$("saveBtn").disabled) return toast("יש שינויים שלא נשמרו. שומרים קודם, ואז מעבירים.", true);
+      /* בתאריך החדש כבר יש ייצור: מתריעים מה יש שם, ולחיצה נוספת מצרפת (כמה טעמים באותו יום) */
+      const there = D.plan.days.find(d => d.date === to && (Object.keys(d.units || {}).length || d.actual != null || d.note));
+      if (there && !(t.classList.contains("sure") && t.dataset.to === to)) {
+        const names = Object.keys(there.units || {}).map(id => { const r = (D.recipes || []).find(x => String(x.id) === String(id)); return (r ? r.name : id) + " " + there.units[id]; }).join(", ");
+        t.classList.add("sure"); t.dataset.to = to; t.textContent = "לצרף? לחיצה נוספת";
+        return toast("ב-" + dmy(to) + " כבר מתוכנן ייצור" + (names ? ": " + names : "") + ". לחיצה נוספת תצרף אליו.", true);
+      }
+      planAction(there ? { moveTo: to, merge: true } : { moveTo: to }, there ? "התכנון צורף ל-" + dmy(to) : "התכנון עבר ל-" + dmy(to), to);
+    }
+    return;
+  }
+  if (openDel) {
+    if (id === "saveMoreBtn") return saveDel(true);
+    if (id === "delBtn") { if (t.classList.contains("sure")) return removeDel(); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; return; }
+    if (t.dataset.dt) { DE.out = t.dataset.dt === "out"; document.querySelectorAll("[data-dt]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.dt === "out") === DE.out))); delLive(); }
+    return;
+  }
+  if (!E) return;
+  if (t.dataset.rm != null) { E.lines.splice(Number(t.dataset.rm), 1); $("sheet").innerHTML = recHtml2(); refreshRec(false); }
+  else if (id === "rAddBtn") { const n = $("rAddSel").value; if (!n) return toast("בוחרים חומר גלם מהרשימה.", true); E.lines.push({ m: n, ps: "0", n: "" }); $("sheet").innerHTML = recHtml2(); refreshRec(false); const inp = document.querySelector('[data-p="' + (E.lines.length - 1) + '"]'); if (inp) { inp.focus(); inp.select(); } }
+  else if (t.dataset.mode != null) { setMode(t.dataset.mode); $("sheet").innerHTML = recHtml2(); }
+  else if (t.dataset.u != null) { $("rUnits").value = t.dataset.u; E.units = Number(t.dataset.u); refreshRec(false); }
+});
+/* בונה מחדש את חלון המתכון אחרי הוספה או הסרה של חומר, ושומר על מה שהוקלד בשדות הפרטים */
+function recHtml2() {
+  const keep = { name: $("rName").value, status: $("rStatus").value, waste: $("rWaste").value, note: $("rNote").value }, top = $("sheet").scrollTop;
+  const html = recHtml(curRec());
+  setTimeout(() => { $("rName").value = keep.name; $("rStatus").value = keep.status; $("rWaste").value = keep.waste; $("rNote").value = keep.note; $("sheet").scrollTop = top; refreshRec(false); }, 0);
+  return html;
+}
+function sheetInput(e) {
+  if (openCnt) return cntLive();
+  if (openPlan && e.target.id === "pDate") { if (e.type === "change") planRetarget(e.target.value); return; }
+  if (openPlan) return planLive();
+  if (openDel) return delLive();
+  if (!openRec) return dirtyCheck();
+  if (!E) return;
+  const t = e.target;
+  if (t.dataset.p != null) E.lines[Number(t.dataset.p)].ps = t.value;
+  else if (t.id === "rUnits") { const u = Math.round(Number(t.value)); E.units = u > 0 && u <= 100000 ? u : 1; }
+  else if (t.id === "rWaste") { const w = Number(t.value.trim().replace(",", ".")) / 100; if (isFinite(w) && w >= 0 && w <= 0.5) E.waste = w; }
+  refreshRec(false);
+}
+$("sheet").addEventListener("input", sheetInput);
+$("sheet").addEventListener("change", sheetInput);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (open || openRec || openDel || openPlan || openCnt)) close(); });
+
+(window.MockBackend ? MockBackend.ready : Promise.resolve()).then(() => BOOT && BOOT.data ? BOOT.data : Backend.call("load"))
+  .then(r => { adopt(r); let pg = new URLSearchParams(location.search).get("page"); try { pg = pg || sessionStorage.getItem("moz-production-page"); } catch (e) {} setPage(pg || "prices"); }).catch(e => { sync("לא נטען", true); $("list").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; });
+</script>
+</body>
+</html>
