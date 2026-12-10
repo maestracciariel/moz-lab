@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOZ ספירת מלאי</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
+<style>
+/* מסך ספירת המלאי לעובדים. עיצוב לפי design/MOZ-DESIGN.md, משפחת ירוק מרווה, כמו דשבורד פיתוח הטעמים. טלפון קודם. */
+:root {
+  --bg: #f4f6f2; --surface: #ffffff; --surface-2: #f2f5ef; --ink: #4d4d4d; --muted: #767d76; --line: #e1e6dd;
+  --accent: #506954; --accent-strong: #3d5241; --accent-ink: #ffffff; --accent-soft: #e2f0eb;
+  --danger: #c2372b; --danger-soft: #fbe9e7; --gold: #e4c679;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06), 0 1px 3px rgba(15, 27, 45, .05);
+  --font: "Rubik", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; --radius: 14px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.45; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { background: var(--surface); box-shadow: var(--shadow); padding: 12px 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 5; }
+header b { color: var(--accent); font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+header span { font-weight: 600; }
+header small { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+main { max-width: 620px; margin: 0 auto; padding: 14px 16px 150px; }
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; }
+label.f { display: block; font-weight: 600; margin: 14px 0 6px; }
+label.f:first-child { margin-top: 0; }
+select, input[type=date], input.q, input.find { width: 100%; min-height: 52px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px 14px; font-size: 18px; }
+select:focus, input:focus { border-color: var(--accent); outline: none; }
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kinds button { min-height: 64px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); font-weight: 600; padding: 6px; line-height: 1.2; }
+.kinds button small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.kinds button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kinds button.on small { color: var(--accent-soft); }
+.kinds button:disabled { opacity: .55; cursor: default; }
+.hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+.big { width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 19px; }
+.big:disabled { background: #b9c4b7; cursor: default; }
+.big.danger { background: var(--danger); }
+.big.ghost { background: var(--surface); color: var(--accent); border: 1.5px solid var(--accent); }
+.summary { display: flex; align-items: center; gap: 10px; }
+.summary div { flex: 1; min-width: 0; }
+.summary b { display: block; }
+.summary span { color: var(--muted); font-size: 14px; }
+.summary button { border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; min-height: 44px; padding: 0 14px; font-weight: 600; color: var(--accent); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .n { font-weight: 600; overflow-wrap: anywhere; }
+.row .h { color: var(--muted); font-size: 13px; }
+.row .w { position: relative; }
+.row .w::after { content: "ק״ג"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
+.row input.q { text-align: center; font-weight: 700; font-size: 20px; padding: 8px 10px 8px 44px; direction: ltr; }
+.row.packs { grid-template-columns: minmax(0, 1fr); }
+.seg { display: inline-flex; margin-top: 8px; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); min-height: 38px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.pk label { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 8px; }
+.pk label span { font-size: 15px; }
+.row .pk input.q { padding: 8px 10px; }
+.fr { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.fr button { min-width: 48px; min-height: 40px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 18px; font-weight: 600; color: var(--accent); }
+.pk .calc { min-height: 22px; font-weight: 700; color: var(--accent-strong); font-size: 15px; direction: rtl; }
+.row.far .pk .calc { color: var(--danger); }
+.row.filled .w input.q, .pk input.q:not(:placeholder-shown) { border-color: var(--accent); background: var(--accent-soft); }
+.row.far input.q { border-color: var(--danger); background: var(--danger-soft); }
+.row.far .n { color: var(--danger); }
+.group { font-size: 13px; font-weight: 700; color: var(--muted); padding: 14px 0 2px; }
+.bar { position: fixed; inset-inline: 0; bottom: 0; background: var(--surface); box-shadow: 0 -2px 10px rgba(15, 27, 45, .10); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); z-index: 6; }
+.bar .in { max-width: 620px; margin: 0 auto; }
+.bar p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.bar p.warn { color: var(--danger); font-weight: 600; }
+.done { text-align: center; padding: 28px 16px; }
+.done .ok { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 40px; line-height: 72px; margin: 0 auto 12px; font-weight: 800; }
+.done h2 { margin: 0 0 6px; font-size: 22px; }
+.done p { margin: 0 0 18px; color: var(--muted); }
+.net { max-width: 640px; margin: 0 auto; padding: 10px 12px 0; }
+.net div { border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; font-size: 15px; }
+.net .w { background: var(--gold); color: #3a2c00; font-weight: 600; border: 2px solid #b8962f; }
+.net .e { background: var(--danger-soft); color: var(--danger); }
+.net .s { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.net .o { background: var(--surface); border: 1.5px dashed var(--line); color: var(--muted); font-size: 14px; }
+.net button { margin: 8px 0 0 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px solid currentColor; background: var(--surface); color: inherit; font: inherit; font-weight: 600; }
+.net .sim { padding: 0; margin: 0 0 8px; } .net .sim button { margin: 0; font-size: 13px; min-height: 34px; color: var(--muted); }
+.hint.pre { margin: 0 4px 12px; font-size: 15px; }
+.msg { background: var(--danger-soft); color: var(--danger); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top"><b>MOZ</b><span>ספירת מלאי</span><small id="state"></small></header>
+<div class="net" id="net" hidden></div>
+<main id="main"><div class="card">טוען…</div></main>
+<div class="bar" id="bar" hidden><div class="in"><p id="barText"></p><button class="big" id="save">שמור ספירה</button></div></div>
+
+<script>
+"use strict";
+const API = "https://script.google.com/macros/s/AKfycbxCfVlQqpAaFeVE0l2kU3rLQo16cXVtYrpmfAy7L0-xfYsID0fw-iXHS87X-s0k-rE3/exec";   // בדף שמתפרסם: כתובת הפריסה של Apps Script (tools/build.py)
+/* השרת: בתצוגה המקומית שרת מדומה (אותה לוגיקה, server/core.js). באוויר: בקשת רשת ל-doPost בלי עוגיות, כדי שחשבונות Google
+   שמחוברים בטלפון לא ישפיעו. המפתח של קישור הצוות מגיע מהקישור (#k=) ולא נשמר בשום מקום. */
+const NOLINK = "אין חיבור. בודקים אינטרנט ומנסים שוב.";
+const linkKey = () => new URLSearchParams(location.hash.slice(1)).get("k") || new URLSearchParams(location.search).get("k") || "";
+const Backend = window.MockBackend || {
+  /* כל מצב שבו לא חזרה תשובה מהשרת (אין רשת, קליטה חלשה שנתקעת 25 שניות, שגיאת שרת זמנית) מסומן offline:
+     הספירה נשמרת בטלפון ונשלחת שוב. תשובה של השרת עם הודעת שגיאה (קישור לא מורשה, תאריך רחוק) היא לא offline. */
+  call: (action, payload) => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000);
+    return fetch(API, {
+      method: "POST", credentials: "omit", redirect: "follow", cache: "no-store", referrerPolicy: "no-referrer", signal: ac.signal,
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ k: linkKey(), action, payload: payload || {} })
+    }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { const e = new Error(NOLINK); e.offline = true; throw e; })
+      .finally(() => clearTimeout(t))
+      .then(r => { if (r && r.ok) return r.data; throw new Error(r && r.message ? r.message : "אין תשובה מהשרת"); });
+  }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = v => { const s = String(v).trim().replace(",", "."); if (s === "" || !/^\d+(\.\d+)?$/.test(s)) return null; return parseFloat(s); };
+const dmy = d => d.slice(8, 10) + "/" + d.slice(5, 7);
+const fmt = n => String(Math.round(n * 100) / 100);
+const NAMEKEY = "moz-count-name", DRAFT = "moz-count-draft", MODEKEY = "moz-count-mode", LISTKEY = "moz-count-list", QKEY = "moz-count-queue";
+const KIND_HINT = { regular: "ספירה שוטפת", shakes: "קרטונים במקרר", month: "כל המלאי" };
+let L = null;                      // מה שחזר מהשרת: שמות, פריטים, היום
+let F = { by: "", date: "", kind: "" };
+let V = {};                        // מה שהוקלד: שם פריט -> טקסט (בק״ג), או { p: { גודל אריזה: טקסט }, l: ק״ג פתוחים } (באריזות)
+let MODE = {};                     // לכל חומר: "p" סופרים באריזות, אחרת בק״ג. נזכר במכשיר
+let step = 1, far = [], busy = false, error = "";
+
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const draftKey = () => F.date + "|" + F.kind;
+
+/* ---------- עבודה בלי קליטה (חדר ההקפאה) ----------
+   1. הרשימה האחרונה שהגיעה מהשרת נשמרת במכשיר, ונפתחת משם כשאין קליטה.
+   2. ספירה שנשמרה בלי קליטה נכנסת לתור במכשיר (Q) ונשלחת לבד: כשהרשת חוזרת, כל 15 שניות כשהדף פתוח, ובפתיחה הבאה.
+   3. לכל ספירה מזהה שנוצר במכשיר; השרת מתעלם משליחה שנייה של אותו מזהה. השעה היא שעת הספירה במכשיר. */
+let Q = [], stale = "", sentAt = 0, flushing = false, memOnly = false;
+const p2 = n => (n < 10 ? "0" : "") + n;
+const nowStr = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+const newId = () => { try { return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => p2(b.toString(16)).slice(-2)).join(""); } catch (e) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
+function loadQ() { try { Q = JSON.parse(store.get(QKEY)) || []; } catch (e) { Q = []; } if (!Array.isArray(Q)) Q = []; }
+function saveQ() { store.set(QKEY, Q.length ? JSON.stringify(Q) : null); memOnly = Q.length > 0 && store.get(QKEY) == null; renderNet(); }
+function keepList() { store.set(LISTKEY, JSON.stringify({ at: stale || nowStr(), count: L })); }
+/* הרשימה: מהשרת, ואם אין קליטה, זו שנשמרה במכשיר */
+function fetchList(date) {
+  return Backend.call("countList", date ? { date } : {}).then(r => {
+    L = r.count; stale = "";
+    /* שרת ההזמנות לא ענה: משתמשים ברשימת השייקים האחרונה שנשמרה במכשיר */
+    if (L.shakes && L.shakes.down) { try { const c = JSON.parse(store.get(LISTKEY)); if (c.count.shakes && c.count.shakes.items.length) L.shakes = c.count.shakes; } catch (x) {} }
+    keepList(); prep(); return L;
+  }).catch(e => {
+    let c = null; try { c = e.offline ? JSON.parse(store.get(LISTKEY)) : null; } catch (x) {}
+    if (!c || !c.count || !c.count.items) { if (e.offline) e.message = "אין קליטה, והרשימה עוד לא נשמרה בטלפון הזה. פותחים את הקישור פעם אחת במקום עם קליטה."; throw e; }
+    const today = nowStr().slice(0, 10), d = date || today;
+    L = c.count; stale = c.at; if (today > L.today) L.today = today;
+    if (L.date !== d) { L.items.forEach(i => { i.counted = null; }); L.date = d; }
+    prep(); return L;
+  });
+}
+/* שייקים (מגיעים משרת ההזמנות דרך שרת הייצור): שורות באותה רשימה, נספרים בקרטונים. shake = המזהה של המוצר בהזמנות */
+function prep() {
+  L.sh = (L.shakes && L.shakes.items || []).map(s => ({ name: s.name, shake: s.id, unit: s.unit || "קרטון", half: s.half, range: s.range, counted: s.counted, tracked: true, sizes: [], caps: [], pack: "" }));
+}
+const every = () => L.items.concat(L.sh || []);
+function localFar(list) {
+  return list.filter(s => { const i = every().find(x => x.name === s.material); return i && i.range && (s.kg < i.range[0] || s.kg > i.range[1]); }).map(s => s.material);
+}
+function flush() {
+  const q = Q.find(x => !x.err); if (flushing || !q) return;
+  flushing = true;
+  Backend.call("countSave", { by: q.by, date: q.date, kind: q.kind, items: q.items, shakes: q.shakes || [], sure: true, id: q.id, at: q.at }).then(() => {
+    Q = Q.filter(x => x.id !== q.id); sentAt = Date.now(); flushing = false; saveQ(); setTimeout(renderNet, 8100);
+    const el = document.querySelector('[data-q="' + q.id + '"]'); if (el) el.textContent = "הספירה נשלחה ✓";
+    flush();
+  }).catch(e => { flushing = false; if (!e.offline) { q.err = e.message; saveQ(); flush(); } });
+}
+function renderNet() {
+  const el = $("net"), wait = Q.filter(x => !x.err); let h = "";
+  if (window.MockBackend) h += '<div class="sim"><button id="sim">' + (window.MOCK_OFFLINE ? "בדיקה: להחזיר קליטה" : "בדיקה: לנתק קליטה") + "</button></div>";
+  if (wait.length) h += '<div class="w">' + (wait.length === 1 ? "ספירה אחת שמורה בטלפון ועוד לא נשלחה." : wait.length + " ספירות שמורות בטלפון ועוד לא נשלחו.") + " תישלח לבד כשתהיה קליטה." +
+    (memOnly ? " הטלפון לא נותן לשמור: משאירים את הדף הזה פתוח עד שיופיע ״נשלח״." : "") + "</div>";
+  Q.filter(x => x.err).forEach(x => { h += '<div class="e"><b>הספירה מ-' + dmy(x.date) + " (" + esc(x.by) + ") לא התקבלה:</b> " + esc(x.err) + '<br><button data-r="' + x.id + '">נסה שוב</button><button data-x="' + x.id + '">מחק מהטלפון</button></div>'; });
+  if (!Q.length && sentAt && Date.now() - sentAt < 8000) h += '<div class="s">נשלח ✓ הספירה הגיעה למערכת.</div>';
+  if (stale) h += '<div class="o">אין קליטה. הרשימה מתאריך ' + dmy(stale) + " " + stale.slice(11) + ". אפשר לספור ולשמור כרגיל.</div>";
+  el.hidden = !h; el.innerHTML = h;
+  if ($("sim")) $("sim").onclick = () => { window.MOCK_OFFLINE = !window.MOCK_OFFLINE; renderNet(); if (!window.MOCK_OFFLINE) flush(); };
+  el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const x = Q.find(y => y.id === b.dataset.r); if (x) { delete x.err; saveQ(); flush(); } });
+  /* מחיקה בשתי לחיצות, כמו בשאר המערכות (לא confirm) */
+  el.querySelectorAll("[data-x]").forEach(b => b.onclick = () => {
+    if (b.dataset.sure) { Q = Q.filter(y => y.id !== b.dataset.x); saveQ(); }
+    else { b.dataset.sure = "1"; b.textContent = "בטוח? למחוק"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "מחק מהטלפון"; } }, 4000); }
+  });
+}
+window.addEventListener("online", flush);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
+setInterval(flush, 15000);
+
+function saveDraft() { store.set(DRAFT, Object.keys(V).length ? JSON.stringify({ key: draftKey(), by: F.by, v: V }) : null); }
+function loadDraft() { try { const d = JSON.parse(store.get(DRAFT)); if (d && d.key === draftKey()) return d.v || {}; } catch (e) {} return {}; }
+
+/* ספירה שוטפת: רק חומרים במעקב מלאי. סוף חודש: הכול, והחומרים במעקב ראשונים */
+function items() { return F.kind === "shakes" ? L.sh : F.kind === "month" ? L.items.filter(i => i.tracked).concat(L.items.filter(i => !i.tracked), L.sh) : L.items.filter(i => i.tracked); }
+/* מה נשלח: רק שדה שמולא ושונה ממה שכבר נספר באותו יום */
+const modeOf = i => i.sizes.length && MODE[i.name] === "p" ? "p" : "k";
+/* קריאת מה שהוקלד לפריט: state = empty / bad / ok. באריזות: סך הק״ג = אריזות × גודל האריזה, ועוד הק״ג הפתוחים. */
+function read(i) {
+  const v = V[i.name];
+  if (modeOf(i) === "k") {
+    if (typeof v !== "string" || v.trim() === "") return { state: "empty" };
+    const kg = num(v);
+    if (i.shake) return kg == null || !Number.isInteger(i.half ? kg * 2 : kg) ? { state: "bad" } : { state: "ok", kg, send: { material: i.name, kg, shake: i.shake } };
+    return kg == null ? { state: "bad" } : { state: "ok", kg, send: { material: i.name, kg } };
+  }
+  if (!v || typeof v !== "object") return { state: "empty" };
+  const texts = i.sizes.map(sz => String(v.p[sz] == null ? "" : v.p[sz]).trim()), lt = String(v.l || "").trim();
+  if (texts.every(t => t === "") && lt === "") return { state: "empty" };
+  const ns = texts.map(t => t === "" ? 0 : num(t)), loose = lt === "" ? 0 : num(lt);
+  if (ns.some(n => n == null) || loose == null) return { state: "bad" };
+  const packs = i.sizes.map((sz, k) => ({ kg: sz, n: ns[k] })), kg = Math.round((packs.reduce((a, x) => a + x.kg * x.n, 0) + loose * i.openKg) * 1000) / 1000;
+  return { state: "ok", kg, packs, loose, send: { material: i.name, kg, packs, loose } };
+}
+function changed() {
+  return items().map(i => ({ i, r: read(i) })).filter(x => x.r.state === "ok" && !(modeOf(x.i) === "k" && x.i.counted && x.i.counted.kg === x.r.kg)).map(x => x.r.send);
+}
+const badFields = () => items().filter(i => read(i).state === "bad").map(i => i.name);
+
+/* שורת פריט. בק״ג: שדה אחד. באריזות: שדה לכל גודל אריזה של החומר ועוד שדה לק״ג פתוחים, ומתחת החישוב ("3 × 10 + 4 = 34 ק״ג"). */
+function rowHtml(i, n) {
+  const packs = modeOf(i) === "p", r = read(i), pre = i.counted ? fmt(i.counted.kg) : "";
+  /* מתחת לשם: גדלי האריזה שאפשר לספור בהם (מהגיליון). חומר בלי אריזה לספירה: רק שם האריזה אם יש בו מידה (למשל "ג׳ריקן 20 ליטר") */
+  const hint = [i.shake ? "ב" + i.unit + "ים" + (i.half ? ", אפשר חצי" : "") : i.sizes.length ? i.word + " " + i.sizes.map(sz => sizeLabel(i, sz, true)).join(" או ") : i.pack && /\d/.test(i.pack) ? i.pack : "",
+    i.counted ? "נספר היום: " + fmt(i.counted.kg) + (i.shake ? "" : " ק״ג") + (i.counted.how ? " (" + i.counted.how + ")" : "") + (i.counted.by ? ", " + i.counted.by : "") : ""].filter(Boolean).join(" · ");
+  const seg = i.sizes.length ? '<div class="seg" role="group" aria-label="איך סופרים את ' + esc(i.name) + '"><button type="button" data-m="k"' + (packs ? "" : ' class="on"') + '>ק״ג</button><button type="button" data-m="p"' + (packs ? ' class="on"' : "") + ">" + esc(i.words) + "</button></div>" : "";
+  let field;
+  if (packs) {
+    const v = V[i.name] && typeof V[i.name] === "object" ? V[i.name] : { p: {}, l: "" };
+    field = '<div class="pk">' + i.sizes.map(sz => '<label><input class="q" data-s="' + sz + '" placeholder=" " aria-label="' + esc(i.name) + ", " + esc(sizeLabel(i, sz)) + '" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="' + esc(v.p[sz] == null ? "" : v.p[sz]) + '"><span>' + esc(sizeLabel(i, sz)) + "</span></label>").join("") +
+      '<label><input class="q" data-s="l" placeholder=" " inputmode="decimal" enterkeyhint="next" autocomplete="off" value="' + esc(v.l || "") + '"><span>אריזה פתוחה, ב' + esc(i.openUnit) + "</span></label>" +
+      (i.sizes.length === 1 ? '<div class="fr" role="group" aria-label="כמה נשאר באריזה הפתוחה"><span>נשאר בערך:</span>' + [["¼", .25], ["½", .5], ["¾", .75]].map(f => '<button type="button" data-f="' + f[1] + '">' + f[0] + "</button>").join("") + "</div>" : "") +
+      '<div class="calc">' + esc(calcText(i, r)) + "</div></div>";
+  } else {
+    const val = typeof V[i.name] === "string" ? V[i.name] : pre;
+    field = '<div class="w"><input class="q" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="' + esc(i.name) + ' בק״ג" value="' + esc(val) + '"></div>';
+  }
+  const filled = packs ? r.state !== "empty" : (typeof V[i.name] === "string" ? V[i.name].trim() !== "" : pre !== "");
+  return '<div class="row' + (packs ? " packs" : "") + (filled ? " filled" : "") + (far.indexOf(i.name) >= 0 ? " far" : "") + '" data-n="' + n + '"><div><div class="n">' + esc(i.name) + '</div><div class="h">' + esc(hint) + "</div>" + seg + "</div>" + field + "</div>";
+}
+/* שם הגודל: אריזה שנמדדת בליטר מוצגת בליטר ("ג׳ריקן 20 ליטר"), אחרת בק״ג */
+function sizeLabel(i, sz, bare) { const cap = i.caps[i.sizes.indexOf(sz)]; return (bare ? "" : i.word + " ") + (cap ? fmt(cap) + " ליטר" : fmt(sz) + " ק״ג"); }
+function calcText(i, r) {
+  if (r.state !== "ok") return r.state === "bad" ? "כותבים מספרים בלבד" : "";
+  const lit = i.openUnit === "ליטר";
+  const parts = r.packs.filter(x => x.n > 0).map(x => fmt(x.n) + " × " + sizeLabel(i, x.kg, true)); if (r.loose > 0) parts.push(fmt(r.loose) + (lit ? " ליטר" : " ק״ג") + " פתוח");
+  return (parts.length ? parts.join(" + ") + " = " : "") + fmt(r.kg) + " ק״ג";
+}
+function bindRow(row) {
+  const list = items(), it = list[+row.dataset.n];
+  const touched = () => { if (far.length) { far = []; document.querySelectorAll("#rows .row.far").forEach(r => r.classList.remove("far")); } error = ""; saveDraft(); renderBar(); };
+  row.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+    if ((modeOf(it) === "p") === (b.dataset.m === "p")) return;
+    MODE[it.name] = b.dataset.m; store.set(MODEKEY, JSON.stringify(MODE)); delete V[it.name];
+    const box = document.createElement("div"); box.innerHTML = rowHtml(it, +row.dataset.n);
+    const fresh = box.firstChild; row.replaceWith(fresh); bindRow(fresh); touched();
+    const first = fresh.querySelector("input.q"); if (first) first.focus();
+  });
+  /* כפתורי חלק: ממלאים את "אריזה פתוחה" בחלק מהאריזה, ביחידה שלה (רבע קרטון של 10 ק״ג = 2.5; חצי ג׳ריקן של 20 ליטר = 10) */
+  row.querySelectorAll(".fr button").forEach(b => b.onclick = () => {
+    const inp = row.querySelector('input[data-s="l"]'), full = it.caps[0] || it.sizes[0];
+    inp.value = fmt(full * +b.dataset.f); inp.dispatchEvent(new Event("input"));
+  });
+  row.querySelectorAll("input.q").forEach(inp => {
+    inp.oninput = () => {
+      if (modeOf(it) === "p") {
+        const v = V[it.name] && typeof V[it.name] === "object" ? V[it.name] : (V[it.name] = { p: {}, l: "" });
+        if (inp.dataset.s === "l") v.l = inp.value; else v.p[inp.dataset.s] = inp.value;
+        const r = read(it); row.classList.toggle("filled", r.state !== "empty"); row.querySelector(".calc").textContent = calcText(it, r);
+        if (r.state === "empty") delete V[it.name];
+      } else { V[it.name] = inp.value; row.classList.toggle("filled", inp.value.trim() !== ""); }
+      touched();
+    };
+    inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const all = [...document.querySelectorAll("#rows .row:not([hidden]) input.q")], nx = all[all.indexOf(inp) + 1]; nx ? nx.focus() : inp.blur(); };
+  });
+}
+
+function render() {
+  $("state").textContent = F.by && step === 2 ? F.by : "";
+  if (step === 1) return renderStart();
+  if (step === 3) return;
+  const list = items(), kindLabel = (L.kinds.find(k => k.id === F.kind) || {}).label || "";
+  let h = (error ? '<div class="msg">' + esc(error) + "</div>" : "") +
+    '<div class="card summary"><div><b>' + esc(F.by) + " · " + esc(kindLabel) + "</b><span>תאריך הספירה: " + dmy(F.date) + "/" + F.date.slice(0, 4) + '</span></div><button id="back">שינוי</button></div>' +
+    '<div class="card"><input class="find" id="find" type="search" placeholder="חיפוש פריט" autocomplete="off"><p class="hint">ממלאים רק את מה שנספר. בכל פריט בוחרים: ק״ג, או מספר אריזות. אריזה לא שלמה: כותבים מה שנשאר בה בשדה "אריזה פתוחה", או לוחצים ¼ ½ ¾.</p><div id="rows">';
+  let grp = null;
+  list.forEach((i, n) => {
+    const g = i.shake ? "שייקים במקרר, בקרטונים" : i.tracked ? "חומרי גלם במעקב מלאי" : "פריטים נוספים";
+    if (F.kind === "month" && g !== grp) { grp = g; h += '<div class="group" data-g="1">' + g + "</div>"; }
+    h += rowHtml(i, n);
+  });
+  $("main").innerHTML = h + "</div></div>";
+  $("back").onclick = () => { step = 1; far = []; error = ""; render(); };
+  $("find").oninput = e => {
+    const q = e.target.value.trim();
+    document.querySelectorAll("#rows .row").forEach(r => { r.hidden = q && list[+r.dataset.n].name.indexOf(q) < 0; });
+    document.querySelectorAll("#rows .group").forEach(g => { g.hidden = !!q; });
+  };
+  document.querySelectorAll("#rows .row").forEach(bindRow);
+  renderBar();
+}
+
+function renderBar() {
+  const bar = $("bar"); bar.hidden = step !== 2; if (step !== 2) return;
+  const n = changed().length, bad = badFields(), btn = $("save"), txt = $("barText");
+  txt.className = ""; btn.className = "big";
+  if (bad.length) { txt.className = "warn"; txt.textContent = "כמות לא תקינה: " + bad.slice(0, 3).join(", ") + ". כותבים מספר בלבד."; btn.textContent = "שמור ספירה"; btn.disabled = true; return; }
+  if (far.length) {
+    txt.className = "warn";
+    txt.textContent = (far.length === 1 ? "הכמות של " + far[0] + " רחוקה" : far.length + " כמויות רחוקות") + " ממה שהמערכת ציפתה" + (far.length > 1 ? ": " + far.slice(0, 4).join(", ") + (far.length > 4 ? " ועוד" : "") : "") + ". בודקים שוב, ואם הכול נכון:";
+    btn.textContent = "הכול נכון, לשמור"; btn.className = "big danger"; btn.disabled = busy; return;
+  }
+  txt.textContent = n ? "מולאו " + n + " מתוך " + items().length + " פריטים" : "עוד לא מולאה אף כמות";
+  btn.textContent = busy ? "שומר…" : "שמור ספירה"; btn.disabled = busy || !n;
+}
+
+function renderStart() {
+  $("bar").hidden = true;
+  const min = new Date(Date.parse(L.today) - L.back * 86400000).toISOString().slice(0, 10);
+  const kinds = [L.kinds[0], { id: "shakes", label: "שייקים", off: !L.sh.length }].concat(L.kinds.slice(1));
+  $("main").innerHTML = (error ? '<div class="msg">' + esc(error) + "</div>" : "") +
+    '<div class="card"><label class="f" for="by">מי סופר?</label><select id="by"><option value="">בוחרים שם</option>' +
+    L.names.map(n => "<option" + (n === F.by ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select>" +
+    (L.names.length ? "" : '<p class="hint">עוד אין שמות ברשימה. אריאל מוסיף אותם במערכת הייצור.</p>') +
+    '<label class="f" for="date">תאריך הספירה</label><input type="date" id="date" value="' + F.date + '" max="' + L.today + '" min="' + min + '">' +
+    '<label class="f">מה סופרים?</label><div class="kinds" id="kinds">' +
+    kinds.map(k => '<button type="button" data-k="' + k.id + '"' + (k.off ? " disabled" : "") + (k.id === F.kind ? ' class="on"' : "") + ">" + esc(k.label) + "<small>" + (k.off ? "בקרוב" : KIND_HINT[k.id]) + "</small></button>").join("") + "</div>" +
+    '<p class="hint" id="kindHint"></p></div><p class="hint pre">פותחים את הקישור לפני שנכנסים לחדר ההקפאה. בפנים אפשר לספור ולשמור גם בלי קליטה.</p><button class="big" id="go">המשך לספירה</button>';
+  const ready = () => { $("go").disabled = !(F.by && F.date && F.kind); $("kindHint").textContent = F.kind === "month" ? "ספירת סוף חודש: התאריך הוא היום האחרון של החודש שנספר." : ""; };
+  $("by").onchange = e => { F.by = e.target.value; store.set(NAMEKEY, F.by || null); ready(); };
+  $("date").onchange = e => { F.date = e.target.value; ready(); };
+  $("kinds").onclick = e => { const b = e.target.closest("button"); if (!b || b.disabled) return; F.kind = b.dataset.k; document.querySelectorAll("#kinds button").forEach(x => x.classList.toggle("on", x === b)); ready(); };
+  $("go").onclick = start;
+  ready();
+}
+
+/* מעבר לרשימה: טוענים מחדש לפי התאריך, כדי להציג מה שכבר נספר באותו יום */
+function start() {
+  if (F.date > L.today || !F.date) { error = "בוחרים תאריך, עד היום."; return render(); }
+  $("go").disabled = true; $("go").textContent = "טוען…";
+  fetchList(F.date).then(() => {
+    V = loadDraft(); far = []; error = ""; step = 2; render(); renderNet(); window.scrollTo(0, 0);
+  }).catch(e => { error = e.message; render(); });
+}
+
+function save() {
+  const list = changed(); if (!list.length || busy || badFields().length) return;
+  /* שייקים נשלחים בנפרד (shakes), והשרת מעביר אותם למערכת ההזמנות. סוג "שייקים" במסך הוא ספירה רגילה בשרת */
+  const sure = far.length > 0, body = { by: F.by, date: F.date, kind: F.kind === "shakes" ? "regular" : F.kind, sure, id: newId(), at: nowStr(),
+    items: list.filter(s => !s.shake), shakes: list.filter(s => s.shake).map(s => ({ product: s.shake, qty: s.kg })) };
+  const showFar = names => {
+    far = names; render();
+    const first = document.querySelector("#rows .row.far"); if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  const done = (n, queued, sh) => {
+    V = {}; far = []; store.set(DRAFT, null); step = 3; $("bar").hidden = true; $("state").textContent = "";
+    $("main").innerHTML = '<div class="card done"><div class="ok">✓</div><h2' + (queued ? ' data-q="' + body.id + '">נשמר בטלפון' : ">הספירה נשמרה") + "</h2><p>" +
+      (queued ? "יישלח לבד כשתהיה קליטה. אפשר להמשיך לספור או לסגור את הדף.<br>" : "") +
+      (sh && sh.waiting ? "השייקים נשמרו, ויעברו למערכת ההזמנות לבד.<br>" : "") + (sh && sh.pending.length ? "מחכים לאישור של אריאל או אפרת: " + esc(sh.pending.join(", ")) + "<br>" : "") + n + (n === 1 ? " פריט" : " פריטים") + " · " + esc(F.by) + " · " + dmy(F.date) + '</p>' +
+      '<button class="big" id="more">להמשיך לספור</button><div style="height:10px"></div><button class="big ghost" id="fresh">ספירה חדשה</button></div>';
+    $("more").onclick = start2; $("fresh").onclick = () => { step = 1; F.kind = ""; render(); };
+    window.scrollTo(0, 0);
+  };
+  /* בלי קליטה: בדיקת הכמות החריגה נעשית במכשיר (לפי הטווח שהגיע עם הרשימה), ואז הספירה נכנסת לתור */
+  const queue = () => {
+    busy = false;
+    if (!sure) { const lf = localFar(list); if (lf.length) return showFar(lf); }
+    Q.push(Object.assign({}, body, { sure: true })); saveQ();
+    list.forEach(s => { const i = every().find(x => x.name === s.material); if (i) i.counted = { kg: s.kg, by: F.by, how: "" }; });
+    if (L.shakes) L.shakes.items.forEach(s => { const i = L.sh.find(x => x.shake === s.id); if (i) s.counted = i.counted; });
+    keepList();
+    done(list.length, true);
+  };
+  /* שייקים: שרת ההזמנות תמיד שומר, ולכן "בודקים שוב" נעשה כאן במכשיר, גם כשיש קליטה */
+  if (!sure) { const lf = localFar(list.filter(s => s.shake)); if (lf.length) return showFar(lf); }
+  busy = true; error = ""; renderBar();
+  if (navigator.onLine === false && !window.MockBackend) return queue();
+  Backend.call("countSave", body).then(r => {
+    busy = false;
+    const c = r.count;
+    if (c.far && c.far.length) return showFar(c.far);
+    done(c.saved, false, c.shakes);
+  }).catch(e => { if (e.offline) return queue(); busy = false; error = e.message; render(); window.scrollTo(0, 0); });
+}
+function start2() { $("more").disabled = true; fetchList(F.date).then(() => { V = {}; step = 2; render(); renderNet(); window.scrollTo(0, 0); }).catch(e => { error = e.message; step = 2; render(); }); }
+$("save").onclick = save;
+
+loadQ(); renderNet();
+(window.MockBackend ? MockBackend.ready : Promise.resolve()).then(() => fetchList()).then(() => {
+  F.date = L.today; renderNet(); flush();
+  const n = store.get(NAMEKEY); if (n && L.names.indexOf(n) >= 0) F.by = n;
+  try { MODE = JSON.parse(store.get(MODEKEY)) || {}; } catch (e) { MODE = {}; }
+  render();
+}).catch(e => { $("main").innerHTML = '<div class="card">' + esc(e.message) + "</div>"; });
+</script>
+</body>
+</html>
