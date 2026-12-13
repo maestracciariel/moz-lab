@@ -55,7 +55,7 @@ select:focus, input:focus { border-color: var(--accent); outline: none; }
 .row .n { font-weight: 600; overflow-wrap: anywhere; }
 .row .h { color: var(--muted); font-size: 13px; }
 .row .w { position: relative; }
-.row .w::after { content: "ק״ג"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
+.row .w::after { content: attr(data-u); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
 .row input.q { text-align: center; font-weight: 700; font-size: 20px; padding: 8px 10px 8px 44px; direction: ltr; }
 .row.packs { grid-template-columns: minmax(0, 1fr); }
 .seg { display: inline-flex; margin-top: 8px; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -71,7 +71,8 @@ select:focus, input:focus { border-color: var(--accent); outline: none; }
 .row.filled .w input.q, .pk input.q:not(:placeholder-shown) { border-color: var(--accent); background: var(--accent-soft); }
 .row.far input.q { border-color: var(--danger); background: var(--danger-soft); }
 .row.far .n { color: var(--danger); }
-.group { font-size: 13px; font-weight: 700; color: var(--muted); padding: 14px 0 2px; }
+.group { font-size: 16px; font-weight: 700; color: var(--accent); padding: 18px 0 4px; border-bottom: 2px solid var(--accent); margin-bottom: 4px; }
+.hint.had { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; color: var(--ink); }
 .bar { position: fixed; inset-inline: 0; bottom: 0; background: var(--surface); box-shadow: 0 -2px 10px rgba(15, 27, 45, .10); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); z-index: 6; }
 .bar .in { max-width: 620px; margin: 0 auto; }
 .bar p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
@@ -164,8 +165,11 @@ function fetchList(date) {
   });
 }
 /* שייקים (מגיעים משרת ההזמנות דרך שרת הייצור): שורות באותה רשימה, נספרים בקרטונים. shake = המזהה של המוצר בהזמנות */
+/* יחידה של שייק, ברבים: מה שכתוב ליד השדה ("קרטונים", "יח׳"), לא ק״ג */
+const MANY = { "קרטון": "קרטונים", "יחידה": "יח׳", "ארגז": "ארגזים" };
 function prep() {
-  L.sh = (L.shakes && L.shakes.items || []).map(s => ({ name: s.name, shake: s.id, unit: s.unit || "קרטון", half: s.half, range: s.range, counted: s.counted, tracked: true, sizes: [], caps: [], pack: "" }));
+  L.items.forEach(i => { if (!i.unit) i.unit = "ק״ג"; if (!i.place) i.place = "pantry"; });
+  L.sh = (L.shakes && L.shakes.items || []).map(s => ({ name: s.name, shake: s.id, unit: MANY[s.unit || "קרטון"] || s.unit, place: "shake", half: s.half, range: s.range, counted: s.counted, tracked: true, sizes: [], caps: [], pack: "" }));
 }
 const every = () => L.items.concat(L.sh || []);
 function localFar(list) {
@@ -204,8 +208,8 @@ setInterval(flush, 15000);
 function saveDraft() { store.set(DRAFT, Object.keys(V).length ? JSON.stringify({ key: draftKey(), by: F.by, v: V }) : null); }
 function loadDraft() { try { const d = JSON.parse(store.get(DRAFT)); if (d && d.key === draftKey()) return d.v || {}; } catch (e) {} return {}; }
 
-/* ספירה שוטפת: רק חומרים במעקב מלאי. סוף חודש: הכול, והחומרים במעקב ראשונים */
-function items() { return F.kind === "shakes" ? L.sh : F.kind === "month" ? L.items.filter(i => i.tracked).concat(L.items.filter(i => !i.tracked), L.sh) : L.items.filter(i => i.tracked); }
+/* ספירה שוטפת: רק חומרים במעקב מלאי. סוף חודש: הכול. הסדר מגיע מהשרת: מקפיא, מזווה, פריטי אריזה, ובסוף השייקים */
+function items() { return F.kind === "shakes" ? L.sh : F.kind === "month" ? L.items.concat(L.sh) : L.items.filter(i => i.tracked); }
 /* מה נשלח: רק שדה שמולא ושונה ממה שכבר נספר באותו יום */
 const modeOf = i => i.sizes.length && MODE[i.name] === "p" ? "p" : "k";
 /* קריאת מה שהוקלד לפריט: state = empty / bad / ok. באריזות: סך הק״ג = אריזות × גודל האריזה, ועוד הק״ג הפתוחים. */
@@ -234,9 +238,10 @@ const badFields = () => items().filter(i => read(i).state === "bad").map(i => i.
 function rowHtml(i, n) {
   const packs = modeOf(i) === "p", r = read(i), pre = i.counted ? fmt(i.counted.kg) : "";
   /* מתחת לשם: גדלי האריזה שאפשר לספור בהם (מהגיליון). חומר בלי אריזה לספירה: רק שם האריזה אם יש בו מידה (למשל "ג׳ריקן 20 ליטר") */
-  const hint = [i.shake ? "ב" + i.unit + "ים" + (i.half ? ", אפשר חצי" : "") : i.sizes.length ? i.word + " " + i.sizes.map(sz => sizeLabel(i, sz, true)).join(" או ") : i.pack && /\d/.test(i.pack) ? i.pack : "",
-    i.counted ? "נספר היום: " + fmt(i.counted.kg) + (i.shake ? "" : " ק״ג") + (i.counted.how ? " (" + i.counted.how + ")" : "") + (i.counted.by ? ", " + i.counted.by : "") : ""].filter(Boolean).join(" · ");
-  const seg = i.sizes.length ? '<div class="seg" role="group" aria-label="איך סופרים את ' + esc(i.name) + '"><button type="button" data-m="k"' + (packs ? "" : ' class="on"') + '>ק״ג</button><button type="button" data-m="p"' + (packs ? ' class="on"' : "") + ">" + esc(i.words) + "</button></div>" : "";
+  const u = i.unit, when = L.date === L.today ? "נספר היום: " : "נספר ב-" + dmy(L.date) + ": ";
+  const hint = [i.shake ? "ב" + i.unit + (i.half ? ", אפשר חצי" : "") : i.sizes.length ? i.word + " " + i.sizes.map(sz => sizeLabel(i, sz, true)).join(" או ") : i.pack && /\d/.test(i.pack) ? i.pack : "",
+    i.counted ? when + fmt(i.counted.kg) + " " + u + (i.counted.how ? " (" + i.counted.how + ")" : "") + (i.counted.by ? ", " + i.counted.by : "") : ""].filter(Boolean).join(" · ");
+  const seg = i.sizes.length ? '<div class="seg" role="group" aria-label="איך סופרים את ' + esc(i.name) + '"><button type="button" data-m="k"' + (packs ? "" : ' class="on"') + ">" + esc(u) + '</button><button type="button" data-m="p"' + (packs ? ' class="on"' : "") + ">" + esc(i.words) + "</button></div>" : "";
   let field;
   if (packs) {
     const v = V[i.name] && typeof V[i.name] === "object" ? V[i.name] : { p: {}, l: "" };
@@ -246,7 +251,7 @@ function rowHtml(i, n) {
       '<div class="calc">' + esc(calcText(i, r)) + "</div></div>";
   } else {
     const val = typeof V[i.name] === "string" ? V[i.name] : pre;
-    field = '<div class="w"><input class="q" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="' + esc(i.name) + ' בק״ג" value="' + esc(val) + '"></div>';
+    field = '<div class="w" data-u="' + esc(u) + '"><input class="q" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="' + esc(i.name) + " ב" + esc(u) + '" value="' + esc(val) + '"></div>';
   }
   const filled = packs ? r.state !== "empty" : (typeof V[i.name] === "string" ? V[i.name].trim() !== "" : pre !== "");
   return '<div class="row' + (packs ? " packs" : "") + (filled ? " filled" : "") + (far.indexOf(i.name) >= 0 ? " far" : "") + '" data-n="' + n + '"><div><div class="n">' + esc(i.name) + '</div><div class="h">' + esc(hint) + "</div>" + seg + "</div>" + field + "</div>";
@@ -288,18 +293,20 @@ function bindRow(row) {
   });
 }
 
+const PLACE = { freezer: "מקפיא", pantry: "מזווה", pack: "אריזה, ביחידות", shake: "שייקים במקרר" };
 function render() {
   $("state").textContent = F.by && step === 2 ? F.by : "";
   if (step === 1) return renderStart();
   if (step === 3) return;
-  const list = items(), kindLabel = (L.kinds.find(k => k.id === F.kind) || {}).label || "";
+  const list = items(), had = list.filter(i => i.counted).length, kindLabel = (L.kinds.find(k => k.id === F.kind) || {}).label || "";
   let h = (error ? '<div class="msg">' + esc(error) + "</div>" : "") +
     '<div class="card summary"><div><b>' + esc(F.by) + " · " + esc(kindLabel) + "</b><span>תאריך הספירה: " + dmy(F.date) + "/" + F.date.slice(0, 4) + '</span></div><button id="back">שינוי</button></div>' +
-    '<div class="card"><input class="find" id="find" type="search" placeholder="חיפוש פריט" autocomplete="off"><p class="hint">ממלאים רק את מה שנספר. בכל פריט בוחרים: ק״ג, או מספר אריזות. אריזה לא שלמה: כותבים מה שנשאר בה בשדה "אריזה פתוחה", או לוחצים ¼ ½ ¾.</p><div id="rows">';
+    '<div class="card"><input class="find" id="find" type="search" placeholder="חיפוש פריט" autocomplete="off"><p class="hint">ממלאים רק את מה שנספר. בכל פריט בוחרים: ק״ג, או מספר אריזות. אריזה לא שלמה: כותבים מה שנשאר בה בשדה "אריזה פתוחה", או לוחצים ¼ ½ ¾.</p>' +
+    (had ? '<p class="hint had">בתאריך הזה כבר נספרו ' + had + (had === 1 ? " פריט" : " פריטים") + ". מה שנספר מופיע בכל שורה. לתיקון: כותבים את המספר הנכון. להוספה: ממלאים שורה ריקה. בסוף שומרים.</p>" : "") + '<div id="rows">';
   let grp = null;
   list.forEach((i, n) => {
-    const g = i.shake ? "שייקים במקרר, בקרטונים" : i.tracked ? "חומרי גלם במעקב מלאי" : "פריטים נוספים";
-    if (F.kind === "month" && g !== grp) { grp = g; h += '<div class="group" data-g="1">' + g + "</div>"; }
+    const g = PLACE[i.place] || PLACE.pantry;
+    if (F.kind !== "shakes" && g !== grp) { grp = g; h += '<div class="group" data-g="1">' + g + "</div>"; }
     h += rowHtml(i, n);
   });
   $("main").innerHTML = h + "</div></div>";
