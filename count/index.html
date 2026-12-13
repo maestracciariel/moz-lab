@@ -212,7 +212,7 @@ function saveDraft() { store.set(DRAFT, Object.keys(V).length ? JSON.stringify({
 function loadDraft() { try { const d = JSON.parse(store.get(DRAFT)); if (d && d.key === draftKey()) return d.v || {}; } catch (e) {} return {}; }
 
 /* ספירה שוטפת: רק חומרים במעקב מלאי. סוף חודש: הכול. הסדר מגיע מהשרת: מקפיא, מזווה, פריטי אריזה, ובסוף השייקים */
-function items() { return F.kind === "shakes" ? L.sh : F.kind === "month" ? L.items.concat(L.sh) : L.items.filter(i => i.tracked); }
+function items() { return F.kind === "shakes" ? L.items.filter(i => i.place === "shake").concat(L.sh) : F.kind === "month" ? L.items.concat(L.sh) : L.items.filter(i => i.tracked); }
 /* מה נשלח: רק שדה שמולא ושונה ממה שכבר נספר באותו יום */
 const modeOf = i => i.sizes.length && MODE[i.name] === "p" && !i.asKg ? "p" : "k";
 /* מה שכבר נספר בתאריך הזה חוזר לשדות, כדי שרואים מה הוזן ומה לא (אריאל, 13/12).
@@ -228,7 +228,7 @@ function parseHow(i) {
       if (k < 0) return null;
       v.p[i.sizes[k]] = m[1]; kg += +m[1] * i.sizes[k]; continue;
     }
-    m = /^([\d.]+) (?:ק״ג|ליטר) פתוח$/.exec(part);
+    m = /^([\d.]+) (?:ק״ג|ליטר|יח׳) פתוח$/.exec(part);
     if (!m) return null;
     v.l = m[1]; kg += +m[1] * i.openKg;
   }
@@ -287,12 +287,12 @@ function rowHtml(i, n) {
   return '<div class="row' + (packs ? " packs" : "") + (filled ? " filled" : "") + (far.indexOf(i.name) >= 0 ? " far" : "") + (i.counted ? " was" : "") + '" data-n="' + n + '"><div><div class="n">' + esc(i.name) + (i.counted ? '<span class="tick">✓ נספר</span>' : "") + '</div><div class="h">' + esc(hint) + "</div>" + seg + "</div>" + field + "</div>";
 }
 /* שם הגודל: אריזה שנמדדת בליטר מוצגת בליטר ("ג׳ריקן 20 ליטר"), אחרת בק״ג */
-function sizeLabel(i, sz, bare) { const cap = i.caps[i.sizes.indexOf(sz)]; return (bare ? "" : i.word + " ") + (cap ? fmt(cap) + " ליטר" : fmt(sz) + " ק״ג"); }
+function sizeLabel(i, sz, bare) { const cap = i.caps[i.sizes.indexOf(sz)]; return (bare ? "" : i.word + " ") + (cap ? fmt(cap) + " ליטר" : fmt(sz) + " " + (i.unit === "יח׳" ? "יח׳" : "ק״ג")); }
 function calcText(i, r) {
   if (r.state !== "ok") return r.state === "bad" ? "כותבים מספרים בלבד" : "";
   const lit = i.openUnit === "ליטר";
-  const parts = r.packs.filter(x => x.n > 0).map(x => fmt(x.n) + " × " + sizeLabel(i, x.kg, true)); if (r.loose > 0) parts.push(fmt(r.loose) + (lit ? " ליטר" : " ק״ג") + " פתוח");
-  return (parts.length ? parts.join(" + ") + " = " : "") + fmt(r.kg) + " ק״ג";
+  const parts = r.packs.filter(x => x.n > 0).map(x => fmt(x.n) + " × " + sizeLabel(i, x.kg, true)); if (r.loose > 0) parts.push(fmt(r.loose) + " " + i.openUnit + " פתוח");
+  return (parts.length ? parts.join(" + ") + " = " : "") + fmt(r.kg) + " " + (i.unit === "יח׳" ? "יח׳" : "ק״ג");
 }
 function bindRow(row) {
   const list = items(), it = list[+row.dataset.n];
@@ -324,7 +324,7 @@ function bindRow(row) {
 }
 
 let onlyLeft = false;
-const PLACE = { freezer: "מקפיא", pantry: "מזווה", pack: "אריזה, ביחידות", shake: "שייקים במקרר" };
+const PLACE = { freezer: "מקפיא", pantry: "מזווה", pack: "אריזה, ביחידות", shake: "שייקים ומוצרים מוגמרים במקרר" };
 function render() {
   $("state").textContent = F.by && step === 2 ? F.by : "";
   if (step === 1) return renderStart();
@@ -338,7 +338,7 @@ function render() {
   let grp = null;
   list.forEach((i, n) => {
     const g = PLACE[i.place] || PLACE.pantry;
-    if (F.kind !== "shakes" && g !== grp) { grp = g; h += '<div class="group" data-g="1">' + g + "</div>"; }
+    if (g !== grp && (F.kind !== "shakes" || !grp)) { grp = g; h += '<div class="group" data-g="1">' + g + "</div>"; }
     h += rowHtml(i, n);
   });
   $("main").innerHTML = h + "</div></div>";
