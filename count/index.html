@@ -72,6 +72,9 @@ select:focus, input:focus { border-color: var(--accent); outline: none; }
 .row.far input.q { border-color: var(--danger); background: var(--danger-soft); }
 .row.far .n { color: var(--danger); }
 .group { font-size: 16px; font-weight: 700; color: var(--accent); padding: 18px 0 4px; border-bottom: 2px solid var(--accent); margin-bottom: 4px; }
+.row .tick { display: inline-block; margin-inline-start: 8px; font-size: 12px; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
+#rows.left .row.was { display: none; }
+button.left { width: 100%; min-height: 44px; margin-top: 8px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--accent); font-weight: 600; font-size: 15px; }
 .hint.had { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; color: var(--ink); }
 .bar { position: fixed; inset-inline: 0; bottom: 0; background: var(--surface); box-shadow: 0 -2px 10px rgba(15, 27, 45, .10); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); z-index: 6; }
 .bar .in { max-width: 620px; margin: 0 auto; }
@@ -211,7 +214,34 @@ function loadDraft() { try { const d = JSON.parse(store.get(DRAFT)); if (d && d.
 /* ספירה שוטפת: רק חומרים במעקב מלאי. סוף חודש: הכול. הסדר מגיע מהשרת: מקפיא, מזווה, פריטי אריזה, ובסוף השייקים */
 function items() { return F.kind === "shakes" ? L.sh : F.kind === "month" ? L.items.concat(L.sh) : L.items.filter(i => i.tracked); }
 /* מה נשלח: רק שדה שמולא ושונה ממה שכבר נספר באותו יום */
-const modeOf = i => i.sizes.length && MODE[i.name] === "p" ? "p" : "k";
+const modeOf = i => i.sizes.length && MODE[i.name] === "p" && !i.asKg ? "p" : "k";
+/* מה שכבר נספר בתאריך הזה חוזר לשדות, כדי שרואים מה הוזן ומה לא (אריאל, 13/12).
+   ספירה באריזות נקראת מההערה שהשרת שמר ("קרטונים: 34 × 10 + 3 ק״ג פתוח"). אם אי אפשר לקרוא אותה, השורה מוצגת בק״ג עם הכמות שנספרה. */
+function parseHow(i) {
+  const how = String(i.counted.how || "").split(" · ")[0], at = how.indexOf(": ");
+  if (at < 0) return null;
+  const v = { p: {}, l: "" }; let kg = 0;
+  for (const part of how.slice(at + 2).split(" + ")) {
+    let m = /^([\d.]+) × ([\d.]+)( ליטר)?$/.exec(part);
+    if (m) {
+      const k = m[3] ? i.caps.indexOf(+m[2]) : i.sizes.indexOf(+m[2]);
+      if (k < 0) return null;
+      v.p[i.sizes[k]] = m[1]; kg += +m[1] * i.sizes[k]; continue;
+    }
+    m = /^([\d.]+) (?:ק״ג|ליטר) פתוח$/.exec(part);
+    if (!m) return null;
+    v.l = m[1]; kg += +m[1] * i.openKg;
+  }
+  return Math.abs(kg - i.counted.kg) < 0.002 ? v : null;
+}
+function seed() {
+  every().forEach(i => {
+    delete i.asKg;
+    if (!i.counted || V[i.name] !== undefined || !i.sizes.length || MODE[i.name] !== "p") return;
+    const v = parseHow(i);
+    if (v) V[i.name] = v; else i.asKg = true;
+  });
+}
 /* קריאת מה שהוקלד לפריט: state = empty / bad / ok. באריזות: סך הק״ג = אריזות × גודל האריזה, ועוד הק״ג הפתוחים. */
 function read(i) {
   const v = V[i.name];
@@ -230,7 +260,7 @@ function read(i) {
   return { state: "ok", kg, packs, loose, send: { material: i.name, kg, packs, loose } };
 }
 function changed() {
-  return items().map(i => ({ i, r: read(i) })).filter(x => x.r.state === "ok" && !(modeOf(x.i) === "k" && x.i.counted && x.i.counted.kg === x.r.kg)).map(x => x.r.send);
+  return items().map(i => ({ i, r: read(i) })).filter(x => x.r.state === "ok" && !(x.i.counted && x.i.counted.kg === x.r.kg)).map(x => x.r.send);
 }
 const badFields = () => items().filter(i => read(i).state === "bad").map(i => i.name);
 
@@ -254,7 +284,7 @@ function rowHtml(i, n) {
     field = '<div class="w" data-u="' + esc(u) + '"><input class="q" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="' + esc(i.name) + " ב" + esc(u) + '" value="' + esc(val) + '"></div>';
   }
   const filled = packs ? r.state !== "empty" : (typeof V[i.name] === "string" ? V[i.name].trim() !== "" : pre !== "");
-  return '<div class="row' + (packs ? " packs" : "") + (filled ? " filled" : "") + (far.indexOf(i.name) >= 0 ? " far" : "") + '" data-n="' + n + '"><div><div class="n">' + esc(i.name) + '</div><div class="h">' + esc(hint) + "</div>" + seg + "</div>" + field + "</div>";
+  return '<div class="row' + (packs ? " packs" : "") + (filled ? " filled" : "") + (far.indexOf(i.name) >= 0 ? " far" : "") + (i.counted ? " was" : "") + '" data-n="' + n + '"><div><div class="n">' + esc(i.name) + (i.counted ? '<span class="tick">✓ נספר</span>' : "") + '</div><div class="h">' + esc(hint) + "</div>" + seg + "</div>" + field + "</div>";
 }
 /* שם הגודל: אריזה שנמדדת בליטר מוצגת בליטר ("ג׳ריקן 20 ליטר"), אחרת בק״ג */
 function sizeLabel(i, sz, bare) { const cap = i.caps[i.sizes.indexOf(sz)]; return (bare ? "" : i.word + " ") + (cap ? fmt(cap) + " ליטר" : fmt(sz) + " ק״ג"); }
@@ -269,7 +299,7 @@ function bindRow(row) {
   const touched = () => { if (far.length) { far = []; document.querySelectorAll("#rows .row.far").forEach(r => r.classList.remove("far")); } error = ""; saveDraft(); renderBar(); };
   row.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
     if ((modeOf(it) === "p") === (b.dataset.m === "p")) return;
-    MODE[it.name] = b.dataset.m; store.set(MODEKEY, JSON.stringify(MODE)); delete V[it.name];
+    MODE[it.name] = b.dataset.m; store.set(MODEKEY, JSON.stringify(MODE)); delete V[it.name]; delete it.asKg;
     const box = document.createElement("div"); box.innerHTML = rowHtml(it, +row.dataset.n);
     const fresh = box.firstChild; row.replaceWith(fresh); bindRow(fresh); touched();
     const first = fresh.querySelector("input.q"); if (first) first.focus();
@@ -293,6 +323,7 @@ function bindRow(row) {
   });
 }
 
+let onlyLeft = false;
 const PLACE = { freezer: "מקפיא", pantry: "מזווה", pack: "אריזה, ביחידות", shake: "שייקים במקרר" };
 function render() {
   $("state").textContent = F.by && step === 2 ? F.by : "";
@@ -302,7 +333,8 @@ function render() {
   let h = (error ? '<div class="msg">' + esc(error) + "</div>" : "") +
     '<div class="card summary"><div><b>' + esc(F.by) + " · " + esc(kindLabel) + "</b><span>תאריך הספירה: " + dmy(F.date) + "/" + F.date.slice(0, 4) + '</span></div><button id="back">שינוי</button></div>' +
     '<div class="card"><input class="find" id="find" type="search" placeholder="חיפוש פריט" autocomplete="off"><p class="hint">ממלאים רק את מה שנספר. בכל פריט בוחרים: ק״ג, או מספר אריזות. אריזה לא שלמה: כותבים מה שנשאר בה בשדה "אריזה פתוחה", או לוחצים ¼ ½ ¾.</p>' +
-    (had ? '<p class="hint had">בתאריך הזה כבר נספרו ' + had + (had === 1 ? " פריט" : " פריטים") + ". מה שנספר מופיע בכל שורה. לתיקון: כותבים את המספר הנכון. להוספה: ממלאים שורה ריקה. בסוף שומרים.</p>" : "") + '<div id="rows">';
+    (had ? '<p class="hint had">בתאריך הזה כבר נספרו ' + had + (had === 1 ? " פריט" : " פריטים") + " מתוך " + list.length + ", ועוד " + (list.length - had) + " לא נספרו. מה שנספר מסומן ✓ והכמות שלו בשדה. לתיקון: כותבים את המספר הנכון. להוספה: ממלאים שורה ריקה. בסוף שומרים.</p>" +
+      '<button type="button" class="left" id="onlyLeft">' + (onlyLeft ? "להציג הכול" : "להציג רק מה שלא נספר") + "</button>" : "") + '<div id="rows"' + (had && onlyLeft ? ' class="left"' : "") + '>';
   let grp = null;
   list.forEach((i, n) => {
     const g = PLACE[i.place] || PLACE.pantry;
@@ -311,6 +343,7 @@ function render() {
   });
   $("main").innerHTML = h + "</div></div>";
   $("back").onclick = () => { step = 1; far = []; error = ""; render(); };
+  if ($("onlyLeft")) $("onlyLeft").onclick = () => { onlyLeft = !onlyLeft; $("rows").classList.toggle("left", onlyLeft); $("onlyLeft").textContent = onlyLeft ? "להציג הכול" : "להציג רק מה שלא נספר"; };
   $("find").oninput = e => {
     const q = e.target.value.trim();
     document.querySelectorAll("#rows .row").forEach(r => { r.hidden = q && list[+r.dataset.n].name.indexOf(q) < 0; });
@@ -359,7 +392,7 @@ function start() {
   if (F.date > L.today || !F.date) { error = "בוחרים תאריך, עד היום."; return render(); }
   $("go").disabled = true; $("go").textContent = "טוען…";
   fetchList(F.date).then(() => {
-    V = loadDraft(); far = []; error = ""; step = 2; render(); renderNet(); window.scrollTo(0, 0);
+    V = loadDraft(); seed(); far = []; error = ""; step = 2; render(); renderNet(); window.scrollTo(0, 0);
   }).catch(e => { error = e.message; render(); });
 }
 
@@ -402,7 +435,7 @@ function save() {
     done(c.saved, false, c.shakes);
   }).catch(e => { if (e.offline) return queue(); busy = false; error = e.message; render(); window.scrollTo(0, 0); });
 }
-function start2() { $("more").disabled = true; fetchList(F.date).then(() => { V = {}; step = 2; render(); renderNet(); window.scrollTo(0, 0); }).catch(e => { error = e.message; step = 2; render(); }); }
+function start2() { $("more").disabled = true; fetchList(F.date).then(() => { V = {}; seed(); step = 2; render(); renderNet(); window.scrollTo(0, 0); }).catch(e => { error = e.message; step = 2; render(); }); }
 $("save").onclick = save;
 
 loadQ(); renderNet();
