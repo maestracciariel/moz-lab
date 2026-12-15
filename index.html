@@ -205,6 +205,10 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .pitem.done b { text-decoration: line-through; color: var(--muted); }
 .pitem.late { box-shadow: 0 0 0 2px #b13943; }
 .pdel { flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.7); color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.pedit { flex: none; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.7); color: var(--muted); font-size: 16px; line-height: 1; }
+.pitem .pgo { color: var(--accent-strong); font-weight: 700; }
+@media (min-width: 900px) { .wk .pitem { flex-wrap: wrap; gap: 4px; } .wk .pitem .pt { flex: 1 1 100%; order: -1; } .wk .pitem button { width: 30px; min-width: 30px; height: 30px; padding: 0; } .wk .pitem .pdel.sure { width: auto; padding: 0 8px; } }
+.pplan { margin-top: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px dashed var(--accent-mid); background: transparent; color: var(--accent); font-weight: 700; font-size: 14px; }
 .pdel.sure { background: #b13943; border-color: #b13943; color: #fff; }
 .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mgrid .dow { text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; }
@@ -777,11 +781,19 @@ function setView(v) {
 }
 $("vtabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b && S) setView(b.dataset.view); };
 
+/* מהלו"ז ישר לעבודה על המתכון של הטעם */
+function openRecipe(n) {
+  if (!S.flavors[n]) return false;
+  closeSheet(); S.flavor = n; S.version = 0; setView("lab"); save();
+  return true;
+}
+
 function itemHtml(it) {
   const k = KIND[it.kind] || "other";
   return `<div class="pitem k-${k}${it.done ? " done" : ""}${late(it) ? " late" : ""}" data-pid="${esc(it.id)}">
     <button type="button" class="pchk" data-done="${esc(it.id)}" aria-label="סימון בוצע">${it.done ? "✓" : ""}</button>
-    <div class="pt"><b>${esc(it.flavor)}</b><span>${esc(it.kind)}${it.note ? " · " + esc(it.note) : ""}</span></div>
+    <div class="pt"><b>${esc(it.flavor)}</b><span>${esc(it.kind)}${it.note ? " · " + esc(it.note) : ""}</span>${S.flavors[it.flavor] ? '<span class="pgo">למתכון ←</span>' : ""}</div>
+    <button type="button" class="pedit" data-pedit="${esc(it.id)}" aria-label="עריכה בלו״ז">✎</button>
     <button type="button" class="pdel" data-pdel="${esc(it.id)}" aria-label="הורדה מהלו״ז">✕</button></div>`;
 }
 
@@ -840,8 +852,8 @@ function renderProgress() {
     if (r.lateN) nx = `<div class="nx warn">⚠ ${r.lateN === 1 ? "אחד עבר את התאריך ולא סומן" : r.lateN + " עברו את התאריך ולא סומנו"}</div>`;
     else if (r.next) nx = `<div class="nx">הבא: ${DAYS_HE[dayOf(r.next.date).getDay()]} ${dm(r.next.date)} · ${esc(r.next.kind)}</div>`;
     else if (r.stage === "done" || r.stage === "gone") nx = "";
-    else nx = '<div class="nx warn">אין תאריך הבא. לוחצים כדי לתכנן</div>';
-    return `<div class="pr" data-flv="${esc(r.n)}" data-plan-next="${r.next || r.stage === "done" || r.stage === "gone" ? "" : "1"}"><div class="top"><b>${esc(r.n)}</b>${st}</div>` +
+    else nx = `<div class="nx warn">אין תאריך הבא</div><button type="button" class="pplan" data-plan="${esc(r.n)}">📅 לתכנן תאריך</button>`;
+    return `<div class="pr" data-flv="${esc(r.n)}"><div class="top"><b>${esc(r.n)}</b>${st}</div>` +
       (r.list.length ? `<div class="bar"><i style="width:${pct}%"></i></div><div class="nx">בוצעו ${r.done} מתוך ${r.list.length} בלו״ז</div>` : "") + nx + "</div>";
   }).join("");
 }
@@ -865,7 +877,7 @@ function openPlanItem(it, date, flavor) {
   if ($("pGoLab")) {
     const goLab = () => { const n = $("pFlavor").value, ok = !!S.flavors[n]; $("pGoLab").hidden = !ok; $("pGoLab").textContent = "פתיחת המתכון של " + n + " ←"; };
     $("pFlavor").addEventListener("change", goLab); goLab();
-    $("pGoLab").onclick = () => { const n = $("pFlavor").value; if (!S.flavors[n]) return; closeSheet(); S.flavor = n; S.version = 0; setView("lab"); save(); };
+    $("pGoLab").onclick = () => openRecipe($("pFlavor").value);
   }
   $("pSave").onclick = () => {
     const b = $("pSave"), d = $("pDate").value;
@@ -922,12 +934,12 @@ function planClick(e) {
   if ((b = t.closest("[data-done]"))) { togglePlanDone(b.dataset.done); return; }
   if ((b = t.closest("[data-pdel]"))) { removePlan(b); return; }
   if ((b = t.closest("[data-add]"))) { openPlanItem(null, b.dataset.add); return; }
-  if ((b = t.closest("[data-pid]"))) { const it = (S.plan || []).find(x => x.id === b.dataset.pid); if (it) openPlanItem(it); return; }
+  if ((b = t.closest("[data-plan]"))) { openPlanItem(null, todayS(), b.dataset.plan); return; }
+  /* לחיצה על הטעם פותחת את המתכון. העריכה בכפתור ✎, וגם כשהטעם כבר נמחק ואין מתכון לפתוח */
+  if ((b = t.closest("[data-pid]"))) { const it = (S.plan || []).find(x => x.id === b.dataset.pid); if (it && (t.closest("[data-pedit]") || !openRecipe(it.flavor))) openPlanItem(it); return; }
   if ((b = t.closest("[data-day]"))) { openPlanDay(b.dataset.day); return; }
   if ((b = t.closest("[data-flv]"))) {
-    const n = b.dataset.flv;
-    if (b.dataset.planNext || !S.flavors[n]) openPlanItem(null, todayS(), n);
-    else { S.flavor = n; S.version = 0; setView("lab"); }
+    if (!openRecipe(b.dataset.flv)) openPlanItem(null, todayS(), b.dataset.flv);
   }
 }
 $("planMain").addEventListener("click", e => {
