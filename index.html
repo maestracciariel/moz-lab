@@ -239,6 +239,16 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .kinds button { height: 44px; border-radius: 10px; border: 2px solid var(--k); background: var(--k-bg); font-weight: 700; font-size: 14px; color: #4d4d4d; }
 .kinds button[aria-pressed="true"] { background: var(--k); color: #fff; } .kinds button.k-taste[aria-pressed="true"] { color: #4d4d4d; }
 .sheet .chk { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; } .sheet .chk input { width: 22px; height: 22px; }
+/* אישור מתכון לייצור */
+.toprod { display: block; width: 100%; margin: 12px 0 0; padding: 12px; border-radius: 14px; border: 0; background: #506954; color: #fff; font-weight: 800; font-size: 17px; text-align: center; }
+.toprod small { display: block; font-weight: 600; font-size: 13px; margin-top: 2px; opacity: .92; }
+.toprod:disabled, .sheet .btn:disabled { opacity: .5; }
+.cmpr { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 15px; }
+.cmpr th { font-size: 12.5px; color: var(--muted); font-weight: 700; padding: 4px; border-bottom: 1.5px solid var(--line); text-align: center; }
+.cmpr td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.cmpr th:first-child, .cmpr td:first-child { text-align: start; white-space: normal; }
+.cmpr tr.up td:last-child { color: #22783f; font-weight: 800; } .cmpr tr.down td:last-child, .cmpr tr.gone td { color: #b13943; font-weight: 800; }
+.sheet .fixm { border: 1.5px solid var(--gold); background: #fff8e3; border-radius: 12px; padding: 4px 12px 12px; margin-top: 12px; }
 .btn.sure { background: #b13943; color: #fff; }
 </style>
 </head>
@@ -298,6 +308,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
       <button class="btn gold" id="winBtn">★ זו הכי טעימה</button>
     </div>
   </div>
+  <button type="button" class="toprod" id="prodBtn" hidden></button>
   <button class="add" id="histBtn" style="background:var(--surface)"></button>
   <button class="add del" id="delBtn" hidden></button>
 </main>
@@ -329,7 +340,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "c8ade60f2b93";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "79935d60830a";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -493,6 +504,7 @@ function render() {
   $("concl").value = f.concl || "";
   { const nx = (S.plan || []).filter(x => x.flavor === S.flavor && !x.done && x.date >= todayS()).sort((a, b) => a.date.localeCompare(b.date))[0];
     $("schedBtn").innerHTML = "📅 לשבץ את " + esc(S.flavor) + " בלו״ז" + (nx ? `<small>הבא בלו״ז: ${DAYS_HE[dayOf(nx.date).getDay()]} ${dm(nx.date)} · ${esc(nx.kind)}</small>` : "<small>אין לו עדיין תאריך בלו״ז</small>"); }
+  showProd(f, v);
   $("histBtn").textContent = f.history.length ? `היסטוריה של ${S.flavor} (${f.history.length} ${f.history.length === 1 ? "סבב קודם" : "סבבים קודמים"})` : "עוד אין היסטוריה לטעם הזה";
   $("histBtn").disabled = !f.history.length; $("histBtn").style.opacity = f.history.length ? 1 : .55;
   $("cups").textContent = f.cups;
@@ -753,6 +765,91 @@ $("winBtn").onclick = () => {
     f.round++; f.winner = null; S.version = 0; save(); closeSheet(); render(); toast("סבב " + f.round + " התחיל");
   };
 };
+
+/* ===== אישור מתכון לייצור =====
+   הכפתור מציג אם הגרסה הפתוחה היא מה שאושר. החלון מביא מהייצור את המתכון כפי שהוא היום, מראה מה ישתנה, ורק אז שולח.
+   לייצור עוברים אחוזים: השרת קורא את הכמויות מהגיליון, לא מהמסך. */
+const pctOf = ing => { const t = ing.reduce((a, i) => a + i.g, 0), o = {}; ing.forEach(i => { if (i.g > 0) o[i.name] = i.g / t; }); return o; };
+const sameMix = (a, b) => { const x = pctOf(a), y = pctOf(b), k = Object.keys(x); return k.length === Object.keys(y).length && k.every(n => n in y && Math.abs(x[n] - y[n]) < 0.00005); };
+const heDay = s => s.slice(0, 10).split("-").reverse().join("/");
+const verName = f => (f.stage || "dev") === "dev" ? "גרסה " + LETTERS[S.version] : "המתכון";
+function showProd(f, v) {
+  const b = $("prodBtn"), p = f.prod; b.hidden = !(ME && ME.role === "owner"); b.disabled = !total(v);
+  const same = p && sameMix(p.ing, v.ing);
+  b.innerHTML = (same ? "✓ המתכון הזה בייצור" : "✓ לאשר את " + verName(f).replace(/^המתכון$/, "המתכון הזה") + " לייצור") +
+    `<small>${p ? (same ? "" : "בייצור יש מתכון אחר: ") + esc(p.name) + ", אושר ב-" + heDay(p.at) : "יעדכן את המתכון במערכת הייצור, או יוסיף חדש"}</small>`;
+}
+/* מחכה ששינויים אחרונים יישמרו, כי השרת מאשר את מה ששמור */
+async function settled(n) {
+  for (let i = 0; i < 100; i++) {
+    if (!busy[n] && !dirty(n)) { clearTimeout(timers[n]); timers[n] = null; showSync(); return; }
+    if (!busy[n]) { if (failed && i > 5) break; clearTimeout(timers[n]); push(n); }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  throw new Error("השינויים האחרונים עוד לא נשמרו. בודקים חיבור ומנסים שוב.");
+}
+const normN = s => String(s).toLowerCase().replace(/[^0-9a-z\u05d0-\u05ea]/g, "");
+$("prodBtn").onclick = async () => {
+  const n = S.flavor, vi = S.version;
+  openSheet('<h3>אישור לייצור</h3><div class="hint">מביא את המתכונים ממערכת הייצור…</div>');
+  const mark = $("sheet").firstChild;
+  try {
+    await settled(n);
+    const d = await Backend.call("prodInfo");
+    if (mark.isConnected && !$("scrim").hidden && S.flavor === n && S.version === vi) prodSheet(d);
+  } catch (e) {
+    if (mark.isConnected) { openSheet(`<h3>אישור לייצור</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; }
+  }
+};
+function prodSheet(d) {
+  const n = S.flavor, f = cur(), vi = S.version, v = ver(), ing = v.ing.filter(i => i.g > 0), t = total(v), old = f.prod || {};
+  const hit = d.recipes.find(r => r.id === old.id) || d.recipes.find(r => r.name === n) || d.recipes.find(r => normN(r.name) === normN(n));
+  let target = hit ? hit.id : "", newName = n;
+  const known = new Set(d.materials), map = {};
+  ing.forEach(i => { if (!known.has(i.name)) { const m = (old.map || {})[i.name] || d.materials.find(x => normN(x) === normN(i.name)) || ""; map[i.name] = known.has(m) ? m : ""; } });
+  const p1 = x => fmt(x * 100, 1) + "%";
+  const draw = () => {
+    const r = d.recipes.find(x => x.id === target), now = {}, was = {}, need = Object.keys(map);
+    ing.forEach(i => { const to = map[i.name] && map[i.name] !== "+" ? map[i.name] : i.name; now[to] = (now[to] || 0) + i.g / t; });
+    if (r) r.lines.forEach(l => { if (l.p > 0) was[l.m] = (was[l.m] || 0) + l.p; });
+    const names = [...new Set([...Object.keys(now), ...Object.keys(was)])];
+    const rows = names.map(m => {
+      const a = was[m], b = now[m], c = !r ? "" : b == null ? "gone" : a == null || b - a > 0.00005 ? "up" : a - b > 0.00005 ? "down" : "";
+      return { c, h: `<tr class="${c}"><td>${esc(m)}</td>${r ? `<td>${a == null ? "אין" : p1(a)}</td>` : ""}<td>${b == null ? "יוצא" : p1(b)}</td></tr>` };
+    });
+    const same = r && r.status === "active" && rows.every(x => !x.c), unit = r ? r.unitG : SEED.unit;
+    const notes = [];
+    if (r && r.status !== "active") notes.push(`המתכון מסומן בייצור "${esc(r.statusLabel)}". באישור הוא יחזור להיות פעיל.`);
+    if (Math.abs(t - unit) > 0.5) notes.push(`כאן יצאו ${gfmt(+t.toFixed(1))} גרם ליח׳, ובייצור יח׳ היא ${gfmt(unit)} גרם. היחס בין החומרים נשמר.`);
+    notes.push(same ? "המתכון בייצור כבר זהה. אין מה לעדכן, רק לסמן שהוא מאושר." : r ? "השינוי חל מיד על התכנון, ההזמנות והמלאי המחושב, גם לימי ייצור שכבר עברו מאז הספירה האחרונה. המתכון הקודם נשמר בייצור כ\"גרסה שמורה\"." : "המתכון ייכנס כפעיל, ואפשר יהיה לתכנן ממנו ייצור מיד.");
+    openSheet(`<h3>${esc(n)}, ${verName(f)}: אישור לייצור</h3>
+      <label class="fld" for="pTarget">לאיזה מתכון בייצור?</label>
+      <select id="pTarget"><option value="">+ מתכון חדש</option>${d.recipes.map(x => `<option value="${esc(x.id)}"${x.id === target ? " selected" : ""}>${esc(x.name)}${x.status === "active" ? "" : " (" + esc(x.statusLabel) + ")"}</option>`).join("")}</select>
+      ${r ? "" : `<label class="fld" for="pName">השם בייצור</label><input class="txt" id="pName" maxlength="60" value="${esc(newName)}">`}
+      ${need.length ? `<div class="fixm">${need.map((m, i) => `<label class="fld" for="pm${i}">"${esc(m)}" לא קיים בייצור. מה זה שם?</label><select id="pm${i}" data-m="${i}"><option value="">בוחרים…</option><option value="+"${map[m] === "+" ? " selected" : ""}>+ להוסיף לייצור כחומר חדש</option>${d.materials.map(x => `<option${map[m] === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`).join("")}</div>` : ""}
+      <table class="cmpr"><thead><tr><th>חומר גלם</th>${r ? "<th>היום בייצור</th>" : ""}<th>${r ? "אחרי האישור" : "אחוז"}</th></tr></thead><tbody>${rows.map(x => x.h).join("")}</tbody></table>
+      <div class="hint">${notes.join("<br>")}</div>
+      <div class="row-btns"><button class="btn primary" id="pOk">${same ? "לסמן כמאושר" : r ? "לעדכן את " + esc(r.name) + " בייצור" : "להוסיף לייצור"}</button><button class="btn" id="no">לא עכשיו</button></div>`);
+    $("no").onclick = closeSheet;
+    $("pTarget").onchange = e => { target = e.target.value; draw(); };
+    if ($("pName")) $("pName").oninput = e => { newName = e.target.value; };
+    $("sheet").querySelectorAll("[data-m]").forEach(s => s.onchange = () => { map[need[s.dataset.m]] = s.value; draw(); });
+    $("pOk").disabled = need.some(m => !map[m]);
+    $("pOk").onclick = async () => {
+      const b = $("pOk"); b.disabled = true; b.textContent = "שולח לייצור…";
+      $("sheet").querySelectorAll("select, input").forEach(x => x.disabled = true);
+      try {
+        const x = await Backend.call("approveProd", { name: n, rev: f.rev, version: vi, target, prodRev: r ? r.rev : 0, newName, map });
+        f.rev = x.rev; f.prod = x.prod; if (b.isConnected) closeSheet(); render();
+        toast(x.same ? x.prod.name + " כבר היה זהה בייצור. סומן כמאושר" : x.isNew ? x.prod.name + " נוסף לייצור" : x.prod.name + " עודכן בייצור");
+      } catch (e) {
+        if (b.isConnected) { openSheet(`<h3>לא אושר</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn primary" id="again">פותחים שוב</button><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; $("again").onclick = () => reload(true).then(() => $("prodBtn").click()); }
+        else toast(e.message);
+      }
+    };
+  };
+  draw();
+}
 
 /* ===== לו"ז: מה מכינים מתי =====
    שורה בלו"ז = תאריך, טעם, מה עושים (פיתוח, טעימה, קאטר, אחר), הערה, ובוצע. נשמר בלשונית "לו״ז" בגיליון.
