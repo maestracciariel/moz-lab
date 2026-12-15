@@ -329,6 +329,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
+const BUILD = "c8ade60f2b93";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -969,14 +970,29 @@ function take(d) {
 function reload(quiet) {
   return Backend.call("load").then(take).catch(e => { if (!quiet) document.querySelector("main").innerHTML = '<div class="card">' + e.message.replace(/[<&]/g, "") + '</div>'; });
 }
-/* כשחוזרים למסך: טוענים מחדש, אבל רק אם אין שינוי שעוד לא נשמר ואין חלון פתוח */
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !S) return;
-  if (Object.keys(S.flavors).some(n => busy[n] || timers[n] || dirty(n)) || !$("scrim").hidden || document.activeElement.tagName === "INPUT") return;
-  reload(true);
+/* באמצע עבודה: שינוי שעוד לא נשמר, חלון פתוח או הקלדה. אז לא מרעננים כלום */
+const working = () => !!S && (Object.keys(S.flavors).some(n => busy[n] || timers[n] || dirty(n)) || !$("scrim").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+/* עדכון עצמי של הדף הסטטי: בטלפון הדף נשאר פתוח ימים, ובלי זה מופיע בו מסך ישן אחרי שעלתה גרסה.
+   מביאים את הדף שבאוויר, ואם הגרסה שלו אחרת עוברים אליה. לאותה גרסה מנסים פעם אחת, כדי לא להיכנס ללולאה. */
+function goPage(url) { location.replace(url); }
+async function freshPage() {
+  if (!BUILD) return false;
+  try {
+    const base = location.href.split(/[?#]/)[0];
+    const r = await fetch(base + "?v=" + Date.now(), { cache: "no-store", credentials: "omit" });
+    const m = r.ok && (await r.text()).match(/const BUILD = "([0-9a-f]{12})";/);
+    if (!m || m[1] === BUILD || working() || sessionStorage.getItem("moz-recipe-lab-try") === m[1]) return false;
+    sessionStorage.setItem("moz-recipe-lab-try", m[1]);
+    goPage(base + "?v=" + m[1] + "#k=" + linkKey());
+    return true;
+  } catch (e) { return false; }
+}
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || !S || working()) return;
+  if (!(await freshPage()) && !working()) reload(true);
 });
 $("sync").textContent = "טוען…";
-(window.MockBackend ? MockBackend.ready : Promise.resolve()).then(() => reload(false));
+(window.MockBackend ? MockBackend.ready : Promise.resolve()).then(() => reload(false)).then(freshPage);
 </script>
 </body>
 </html>
