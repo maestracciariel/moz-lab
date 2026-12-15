@@ -135,6 +135,16 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .btn.del { flex: 0 0 auto; padding: 0 14px; color: var(--warn-ink); }
 .btn.del.sure { background: var(--warn-ink); color: #fff; }
 .btn.more { flex: 1.3; }
+/* מתכון שמחכה לאישור */
+#labBar { max-width: 980px; margin: 0 auto; padding: 10px 14px 0; display: grid; gap: 8px; }
+#labBar button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; border: 2px solid var(--gold); background: #fff8e3; border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow-sm); }
+#labBar span { flex: 1; min-width: 0; } #labBar b { display: block; font-weight: 800; } #labBar small { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+#labBar i { flex: none; font-style: normal; font-weight: 800; font-size: 14.5px; background: var(--accent); color: #fff; border-radius: 10px; padding: 8px 12px; }
+.labcmp { width: 100%; border-collapse: collapse; font-size: 15px; }
+.labcmp th { font-size: 12.5px; color: var(--muted); font-weight: 700; padding: 4px; text-align: center; }
+.labcmp td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.labcmp th:first-child, .labcmp td:first-child { text-align: start; white-space: normal; }
+.labcmp tr.up td:last-child { color: #22783f; font-weight: 800; } .labcmp tr.down td:last-child, .labcmp tr.gone td { color: var(--warn-ink); font-weight: 800; }
 /* דף תכנון הייצור */
 .wnav { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 12px; }
 .wnav button { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--surface); box-shadow: var(--shadow-sm); font-weight: 700; font-size: 14px; color: var(--accent); }
@@ -324,6 +334,7 @@ table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; fo
     <button data-page="daily">עבודה יומית</button>
   </nav>
 </header>
+<div id="labBar" hidden></div>
 
 <main id="pPrices">
   <div class="tiles">
@@ -471,7 +482,7 @@ function sync(txt, bad) { const el = $("sync"); el.textContent = txt; el.classLi
 function adopt(r) {
   D = r;
   sync(D.user.name + (owner() ? "" : " · צפייה בלבד"));
-  render(); renderRecipes(); renderDeliveries(); renderPlan(); renderCounts(); renderStock();
+  renderLab(); render(); renderRecipes(); renderDeliveries(); renderPlan(); renderCounts(); renderStock();
   $("addBtn").hidden = !owner() || page === "stock" || page === "orders" || page === "daily";
   O = null; if (page === "orders") loadOrders();                // הנתונים השתנו: ההזמנות מחושבות מחדש
   W = null; if (page === "daily") loadDaily();
@@ -1612,7 +1623,64 @@ function show(id) {
   $("scrim").hidden = false; $("sheet").scrollTop = 0;
   if (id === "new") $("nName").focus();
 }
-function close() { open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
+/* ---------- מתכונים מפיתוח הטעמים שמחכים לאישור (חיבור ח28) ----------
+   הודעה בראש כל דף, לבעלים בלבד. שום דבר לא משתנה בייצור עד שלוחצים כאן "לאשר". */
+let openLab = null;                                       // מזהה הבקשה שפתוחה בחלון
+const labList = () => (D && D.lab) || [];
+function renderLab() {
+  const l = labList();
+  $("labBar").hidden = !l.length;
+  $("labBar").innerHTML = l.map(q => `<button data-lab="${esc(q.id)}"><span><b>${q.target ? "מתכון מחכה לאישור שלך" : "מתכון חדש מחכה לאישור שלך"}: ${esc(q.name)}</b><small>נשלח מפיתוח הטעמים ב-${dmy(q.at)} ${esc(q.at.slice(11, 16))}. בייצור עוד לא השתנה כלום.</small></span><i>לבדיקה</i></button>`).join("");
+}
+function labHtml(q) {
+  const r = D.recipes.find(x => x.id === q.target), p1 = v => (Math.round(v * 1000) / 10).toLocaleString("he-IL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+  const now = {}, was = {}, notes = [], gone = q.target && (!r || r.status === "archive");
+  q.lines.forEach(l => { now[l.m] = (now[l.m] || 0) + l.p; });
+  if (r) r.lines.forEach(l => { if (l.p > 0) was[l.m] = (was[l.m] || 0) + l.p; });
+  const rows = [...new Set([...Object.keys(now), ...Object.keys(was)])].map(m => {
+    const a = was[m], b = now[m], c = !r ? "" : b == null ? "gone" : a == null || b - a > 0.00005 ? "up" : a - b > 0.00005 ? "down" : "";
+    return `<tr class="${c}"><td>${esc(m)}</td>${r ? `<td class="num">${a == null ? "אין" : p1(a)}</td>` : ""}<td class="num">${b == null ? "יוצא" : p1(b)}</td></tr>`;
+  }).join("");
+  if (gone) notes.push("המתכון הזה כבר לא קיים בייצור. אפשר רק לדחות, ולשלוח שוב מפיתוח הטעמים.");
+  else if (r && r.status !== "active") notes.push(`המתכון מסומן היום "${esc(r.statusLabel || D.rstat[r.status])}". באישור הוא יחזור להיות פעיל.`);
+  if (q.add.length) notes.push("באישור יתווספו למחירון: " + q.add.map(a => esc(a.name) + (typeof a.price === "number" ? " (₪" + money(a.price) + " לק״ג)" : " (בלי מחיר)")).join(", ") + ".");
+  if (!gone) notes.push(r ? "האישור משפיע מיד על התכנון, ההזמנות והמלאי המחושב, גם לימי ייצור שעברו מאז הספירה האחרונה. המתכון של היום יישמר כ\"גרסה שמורה\"." : "באישור המתכון ייכנס כפעיל, ואפשר יהיה לתכנן ממנו ייצור.");
+  return `
+  <div class="hd"><div><h3>${esc(q.name)}: ${q.target ? "לעדכן את המתכון?" : "מתכון חדש"}</h3><small>נשלח מפיתוח הטעמים ב-${dmy(q.at)} ${esc(q.at.slice(11, 16))} · ${esc(q.from)}${q.by ? " · " + esc(q.by) : ""}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div class="card"><table class="labcmp"><thead><tr><th>חומר גלם</th>${r ? "<th>היום</th>" : ""}<th>${r ? "אחרי האישור" : "אחוז"}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="why" style="margin-top:10px">${notes.join("<br>")}</div>
+  <div class="btns"><button class="btn del" id="labNo">לדחות</button><button class="btn primary" id="labOk"${gone ? " disabled" : ""}>${q.target ? "לאשר ולעדכן" : "לאשר ולהוסיף"}</button></div>`;
+}
+function showLab(id) {
+  const q = labList().find(x => x.id === id);
+  if (!q) return close();
+  close(); openLab = id;
+  $("sheet").innerHTML = labHtml(q);
+  $("scrim").hidden = false; $("sheet").scrollTop = 0;
+}
+function decideLab(ok) {
+  const q = labList().find(x => x.id === openLab), r = q && D.recipes.find(x => x.id === q.target), was = openLab;
+  if (!q) return close();
+  $("labOk").disabled = $("labNo").disabled = true; sync("שומר…");
+  Backend.call("labDecide", { id: q.id, ok, rev: r ? r.rev : 0 }).then(x => {
+    adopt(x);
+    if (x.conflict) { toast(x.conflict, true); if (openLab === was) showLab(was); return; }
+    if (openLab === was) close();
+    toast(!ok ? "נדחה. המתכון בייצור לא השתנה" : q.target ? q.name + " עודכן בייצור ✓" : q.name + " נוסף לייצור ✓");
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); if (openLab === was && $("labOk")) { $("labOk").disabled = false; $("labNo").disabled = false; } });
+}
+/* חוזרים לדף אחרי שליחה מפיתוח הטעמים: בודקים אם נוספה בקשה, בלי להפריע לחלון פתוח */
+let labSeen = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !owner() || Date.now() - labSeen < 5000) return;
+  labSeen = Date.now();
+  Backend.call("load").then(x => {
+    if (JSON.stringify(x.lab) === JSON.stringify(D.lab)) return;
+    if ($("scrim").hidden && $("printView").hidden) adopt(x); else { D.lab = x.lab; renderLab(); }
+  }).catch(() => {});
+});
+
+function close() { openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
 function dirtyCheck() { if (open && open !== "new" && owner()) $("saveBtn").disabled = !Object.keys(collect(cur())).length; }
 
 function save() {
@@ -1701,10 +1769,16 @@ $("rList").addEventListener("click", e => { const b = e.target.closest("[data-ri
 document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("[data-rv]"); if (b) { rView = b.dataset.rv; renderRecipes(); } });
 $("rWarnBtn").addEventListener("click", () => { rWarnOnly = !rWarnOnly; rView = "recipe"; renderRecipes(); });
 $("rq").addEventListener("input", renderRecipes);
+$("labBar").addEventListener("click", e => { const b = e.target.closest("[data-lab]"); if (b) showLab(b.dataset.lab); });
 $("scrim").addEventListener("click", e => { if (e.target === $("scrim")) close(); });
 $("sheet").addEventListener("click", e => {
   const id = e.target.id, t = e.target;
   if (id === "xBtn" || id === "cancelBtn") return close();
+  if (openLab) {
+    if (id === "labOk") decideLab(true);
+    else if (id === "labNo") { if (t.classList.contains("sure")) return decideLab(false); t.classList.add("sure"); t.textContent = "לדחות? לחיצה נוספת"; }
+    return;
+  }
   if (id === "saveBtn") return openCnt ? saveCnt() : openPlan ? savePlanSheet() : openDel ? saveDel(false) : openRec ? saveRec() : save();
   if (openCnt) {
     if (id === "delBtn") { if (t.classList.contains("sure")) return removeCnt(); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; }
@@ -1748,6 +1822,7 @@ function recHtml2() {
   return html;
 }
 function sheetInput(e) {
+  if (openLab) return;
   if (openCnt) return cntLive();
   if (openPlan && e.target.id === "pDate") { if (e.type === "change") planRetarget(e.target.value); return; }
   if (openPlan) return planLive();
@@ -1762,7 +1837,7 @@ function sheetInput(e) {
 }
 $("sheet").addEventListener("input", sheetInput);
 $("sheet").addEventListener("change", sheetInput);
-document.addEventListener("keydown", e => { if (e.key === "Escape" && (open || openRec || openDel || openPlan || openCnt)) close(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && (openLab || open || openRec || openDel || openPlan || openCnt)) close(); });
 
 (window.MockBackend ? MockBackend.ready : Promise.resolve()).then(() => BOOT && BOOT.data ? BOOT.data : Backend.call("load"))
   .then(r => { adopt(r); let pg = new URLSearchParams(location.search).get("page"); try { pg = pg || sessionStorage.getItem("moz-production-page"); } catch (e) {} setPage(pg || "prices"); }).catch(e => { sync("לא נטען", true); $("list").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; });

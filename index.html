@@ -340,7 +340,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "79935d60830a";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "057f523fbdcf";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -773,11 +773,25 @@ const pctOf = ing => { const t = ing.reduce((a, i) => a + i.g, 0), o = {}; ing.f
 const sameMix = (a, b) => { const x = pctOf(a), y = pctOf(b), k = Object.keys(x); return k.length === Object.keys(y).length && k.every(n => n in y && Math.abs(x[n] - y[n]) < 0.00005); };
 const heDay = s => s.slice(0, 10).split("-").reverse().join("/");
 const verName = f => (f.stage || "dev") === "dev" ? "גרסה " + LETTERS[S.version] : "המתכון";
+/* מצב הבקשות בייצור: wait מחכה לאישור, ok אושר, no נדחה, old הוחלף. נבדק ברקע פעם אחת בכל טעינה, רק אם יש מה לבדוק. */
+let PRODST = {};
+function learnProd(d) { (d.sent || []).forEach(x => { PRODST[x.req] = x; }); }
+function checkProd() {
+  if (!ME || ME.role !== "owner" || !Object.values(S.flavors).some(f => f.prod && f.prod.req && (PRODST[f.prod.req] || {}).state !== "ok")) return;
+  Backend.call("prodInfo").then(d => { learnProd(d); if (VIEW !== "plan") showProd(cur(), ver()); }).catch(() => {});
+}
 function showProd(f, v) {
   const b = $("prodBtn"), p = f.prod; b.hidden = !(ME && ME.role === "owner"); b.disabled = !total(v);
-  const same = p && sameMix(p.ing, v.ing);
-  b.innerHTML = (same ? "✓ המתכון הזה בייצור" : "✓ לאשר את " + verName(f).replace(/^המתכון$/, "המתכון הזה") + " לייצור") +
-    `<small>${p ? (same ? "" : "בייצור יש מתכון אחר: ") + esc(p.name) + ", אושר ב-" + heDay(p.at) : "יעדכן את המתכון במערכת הייצור, או יוסיף חדש"}</small>`;
+  const st = !p ? "" : !p.req ? "ok" : (PRODST[p.req] || {}).state || "sent", same = p && sameMix(p.ing, v.ing);
+  const send = "לשלוח את " + verName(f).replace(/^המתכון$/, "המתכון הזה") + " לאישור בייצור", on = p ? heDay(p.at) : "";
+  let t = send, sub = "המתכון בייצור משתנה רק אחרי שמאשרים גם שם";
+  if (same && st === "ok") { t = "✓ המתכון הזה בייצור"; sub = p.name + ", נשלח ב-" + on; }
+  else if (same && st === "wait") { t = "⏳ מחכה לאישור שלך בייצור"; sub = p.name + ", נשלח ב-" + on; }
+  else if (same && st === "sent") { t = "✓ המתכון הזה נשלח לייצור"; sub = p.name + ", נשלח ב-" + on; }
+  else if (same && st === "no") sub = "נדחה בייצור. אפשר לשלוח שוב";
+  else if (st === "wait") sub = "מחכה שם עכשיו מתכון אחר של " + p.name + ". שליחה תחליף אותו";
+  else if (st === "ok") sub = "בייצור יש מתכון אחר: " + p.name + ", נשלח ב-" + on;
+  b.innerHTML = esc(t) + `<small>${esc(sub)}</small>`;
 }
 /* מחכה ששינויים אחרונים יישמרו, כי השרת מאשר את מה ששמור */
 async function settled(n) {
@@ -791,19 +805,20 @@ async function settled(n) {
 const normN = s => String(s).toLowerCase().replace(/[^0-9a-z\u05d0-\u05ea]/g, "");
 $("prodBtn").onclick = async () => {
   const n = S.flavor, vi = S.version;
-  openSheet('<h3>אישור לייצור</h3><div class="hint">מביא את המתכונים ממערכת הייצור…</div>');
+  openSheet('<h3>שליחה לייצור</h3><div class="hint">מביא את המתכונים ממערכת הייצור…</div>');
   const mark = $("sheet").firstChild;
   try {
     await settled(n);
-    const d = await Backend.call("prodInfo");
+    const d = await Backend.call("prodInfo"); learnProd(d); showProd(cur(), ver());
     if (mark.isConnected && !$("scrim").hidden && S.flavor === n && S.version === vi) prodSheet(d);
   } catch (e) {
-    if (mark.isConnected) { openSheet(`<h3>אישור לייצור</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; }
+    if (mark.isConnected) { openSheet(`<h3>שליחה לייצור</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; }
   }
 };
 function prodSheet(d) {
   const n = S.flavor, f = cur(), vi = S.version, v = ver(), ing = v.ing.filter(i => i.g > 0), t = total(v), old = f.prod || {};
-  const hit = d.recipes.find(r => r.id === old.id) || d.recipes.find(r => r.name === n) || d.recipes.find(r => normN(r.name) === normN(n));
+  const oldId = old.id || (PRODST[old.req] || {}).id;
+  const hit = d.recipes.find(r => r.id === oldId) || d.recipes.find(r => r.name === n) || d.recipes.find(r => normN(r.name) === normN(n));
   let target = hit ? hit.id : "", newName = n;
   const known = new Set(d.materials), map = {};
   ing.forEach(i => { if (!known.has(i.name)) { const m = (old.map || {})[i.name] || d.materials.find(x => normN(x) === normN(i.name)) || ""; map[i.name] = known.has(m) ? m : ""; } });
@@ -817,19 +832,21 @@ function prodSheet(d) {
       const a = was[m], b = now[m], c = !r ? "" : b == null ? "gone" : a == null || b - a > 0.00005 ? "up" : a - b > 0.00005 ? "down" : "";
       return { c, h: `<tr class="${c}"><td>${esc(m)}</td>${r ? `<td>${a == null ? "אין" : p1(a)}</td>` : ""}<td>${b == null ? "יוצא" : p1(b)}</td></tr>` };
     });
+    const waits = (d.sent || []).some(x => x.state === "wait" && (r ? x.id === r.id : !x.id && x.name === newName.trim()));
     const same = r && r.status === "active" && rows.every(x => !x.c), unit = r ? r.unitG : SEED.unit;
     const notes = [];
-    if (r && r.status !== "active") notes.push(`המתכון מסומן בייצור "${esc(r.statusLabel)}". באישור הוא יחזור להיות פעיל.`);
+    if (r && r.status !== "active") notes.push(`המתכון מסומן בייצור "${esc(r.statusLabel)}". אחרי האישור הוא יחזור להיות פעיל.`);
     if (Math.abs(t - unit) > 0.5) notes.push(`כאן יצאו ${gfmt(+t.toFixed(1))} גרם ליח׳, ובייצור יח׳ היא ${gfmt(unit)} גרם. היחס בין החומרים נשמר.`);
-    notes.push(same ? "המתכון בייצור כבר זהה. אין מה לעדכן, רק לסמן שהוא מאושר." : r ? "השינוי חל מיד על התכנון, ההזמנות והמלאי המחושב, גם לימי ייצור שכבר עברו מאז הספירה האחרונה. המתכון הקודם נשמר בייצור כ\"גרסה שמורה\"." : "המתכון ייכנס כפעיל, ואפשר יהיה לתכנן ממנו ייצור מיד.");
-    openSheet(`<h3>${esc(n)}, ${verName(f)}: אישור לייצור</h3>
+    if (waits) notes.push("בייצור כבר מחכה לאישור מתכון קודם בשם הזה. השליחה תחליף אותו.");
+    notes.push(same ? "המתכון בייצור כבר זהה. אין מה לעדכן, רק לסמן." : "השליחה לא משנה כלום בייצור. במערכת הייצור תופיע הודעה, והמתכון " + (r ? "יתעדכן" : "ייכנס") + " רק אחרי שמאשרים אותה שם.");
+    openSheet(`<h3>${esc(n)}, ${verName(f)}: שליחה לייצור</h3>
       <label class="fld" for="pTarget">לאיזה מתכון בייצור?</label>
       <select id="pTarget"><option value="">+ מתכון חדש</option>${d.recipes.map(x => `<option value="${esc(x.id)}"${x.id === target ? " selected" : ""}>${esc(x.name)}${x.status === "active" ? "" : " (" + esc(x.statusLabel) + ")"}</option>`).join("")}</select>
       ${r ? "" : `<label class="fld" for="pName">השם בייצור</label><input class="txt" id="pName" maxlength="60" value="${esc(newName)}">`}
       ${need.length ? `<div class="fixm">${need.map((m, i) => `<label class="fld" for="pm${i}">"${esc(m)}" לא קיים בייצור. מה זה שם?</label><select id="pm${i}" data-m="${i}"><option value="">בוחרים…</option><option value="+"${map[m] === "+" ? " selected" : ""}>+ להוסיף לייצור כחומר חדש</option>${d.materials.map(x => `<option${map[m] === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`).join("")}</div>` : ""}
       <table class="cmpr"><thead><tr><th>חומר גלם</th>${r ? "<th>היום בייצור</th>" : ""}<th>${r ? "אחרי האישור" : "אחוז"}</th></tr></thead><tbody>${rows.map(x => x.h).join("")}</tbody></table>
       <div class="hint">${notes.join("<br>")}</div>
-      <div class="row-btns"><button class="btn primary" id="pOk">${same ? "לסמן כמאושר" : r ? "לעדכן את " + esc(r.name) + " בייצור" : "להוסיף לייצור"}</button><button class="btn" id="no">לא עכשיו</button></div>`);
+      <div class="row-btns"><button class="btn primary" id="pOk">${same ? "לסמן שזה המתכון בייצור" : "לשלוח לאישור בייצור"}</button><button class="btn" id="no">לא עכשיו</button></div>`);
     $("no").onclick = closeSheet;
     $("pTarget").onchange = e => { target = e.target.value; draw(); };
     if ($("pName")) $("pName").oninput = e => { newName = e.target.value; };
@@ -840,10 +857,10 @@ function prodSheet(d) {
       $("sheet").querySelectorAll("select, input").forEach(x => x.disabled = true);
       try {
         const x = await Backend.call("approveProd", { name: n, rev: f.rev, version: vi, target, prodRev: r ? r.rev : 0, newName, map });
-        f.rev = x.rev; f.prod = x.prod; if (b.isConnected) closeSheet(); render();
-        toast(x.same ? x.prod.name + " כבר היה זהה בייצור. סומן כמאושר" : x.isNew ? x.prod.name + " נוסף לייצור" : x.prod.name + " עודכן בייצור");
+        f.rev = x.rev; f.prod = x.prod; if (x.pending) PRODST[x.prod.req] = { state: "wait", id: x.prod.id }; if (b.isConnected) closeSheet(); render();
+        toast(x.same ? x.prod.name + " כבר זהה בייצור" : "נשלח. מחכה לאישור שלך במערכת הייצור");
       } catch (e) {
-        if (b.isConnected) { openSheet(`<h3>לא אושר</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn primary" id="again">פותחים שוב</button><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; $("again").onclick = () => reload(true).then(() => $("prodBtn").click()); }
+        if (b.isConnected) { openSheet(`<h3>לא נשלח</h3><div class="hint">${esc(e.message)}</div><div class="row-btns"><button class="btn primary" id="again">פותחים שוב</button><button class="btn" id="no">סגירה</button></div>`); $("no").onclick = closeSheet; $("again").onclick = () => reload(true).then(() => $("prodBtn").click()); }
         else toast(e.message);
       }
     };
@@ -1061,7 +1078,7 @@ function take(d) {
   if (!names.length) { document.querySelector("main").innerHTML = '<div class="card">עוד אין טעמים במערכת.</div>'; return; }
   S = { materials: d.materials, flavors: d.flavors, plan: d.plan || [], flavor: d.flavors[keep.flavor] ? keep.flavor : names[0], version: 0 };
   S.version = Math.min(keep.version || 0, cur().versions.length - 1);
-  render(); showSync();
+  render(); showSync(); checkProd();
   if (VIEW === "plan" || ui.view === "plan") setView("plan");
 }
 function reload(quiet) {
