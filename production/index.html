@@ -1081,6 +1081,7 @@ function planHtml() {
   ${isDay ? `<div class="card"><h4>מה יוצר בפועל</h4>
     ${field("pActualIn", "יחידות שיצאו בפועל", row && row.actual != null ? row.actual : "", "n", 'inputmode="numeric" placeholder="ממלאים אחרי הייצור" ' + ro)}
     <div class="why" id="pGap"></div>
+    ${row && row.made ? `<div class="why">לפי טעם, מדיווח הצוות: ${esc(unitsText(row.made) || "0")}</div>` : ""}
     <label class="f" style="margin-top:10px"><span>הערות</span><textarea id="pNote" maxlength="300" ${ro}>${esc(row ? row.note : "")}</textarea></label></div>
   <div class="card"><h4>חומרי גלם ליום הזה, לפי המתכונים</h4><div class="need" id="pNeed"></div></div>` : ""}
   ${isDay && row && owner() ? `<div class="card"><h4>תיקון תאריך</h4>
