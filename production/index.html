@@ -171,7 +171,8 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .wwho { display: flex; flex-wrap: wrap; gap: 6px; }
 .wwho button { height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; }
 .wwho button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.whrs { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.whrs { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.whrs b { flex: 1; min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whrs input { height: 42px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; font-weight: 700; direction: ltr; }
 .tk { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .tk select, .tk input { height: 42px; min-width: 0; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; }
@@ -979,10 +980,11 @@ const recName = id => { const r = D.recipes.find(x => x.id === id); return r ? r
 const unitsText = u => Object.keys(u).sort((a, b) => u[b] - u[a]).map(id => recName(id) + " " + int(u[id])).join(" · ");
 /* משימות וצוות: מעבר לייצור, יום מחזיק גם משימות אחרות ומי עובד ובאילו שעות (work, מהשרת) */
 const taskLine = t => { const n = (D.taskKinds || {})[t.k] || "אחר"; return t.k === "other" ? (t.d || n) : n + (t.d ? ": " + t.d : ""); };
-const whoLine = w => w && w.who.length ? w.who.join(", ") + " " + w.from + "–" + w.to : "";
+const hoursOf = (w, n) => (w.h && w.h[n]) || (w.hrs && w.hrs[n]) || { from: w.from, to: w.to };
+const whoLine = w => { if (!w || !w.who.length) return ""; const keys = [], by = {}; w.who.forEach(n => { const h = hoursOf(w, n), k = h.from + "–" + h.to; if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(n); }); return keys.map(k => by[k].join(", ") + " " + k).join(" · "); };
 const dayHas = d => !!d && (d.total > 0 || d.actual != null || !!d.note || !!d.work);
 const sameOf = d => { const o = {}, x = d && d.work && d.work.same || {}; Object.keys(x).forEach(id => { const n = Math.min(x[id], d.units[id] || 0); if (n > 0) o[id] = n; }); return o; };
-const nextWork = s => { const n = addDays(s, 1); return new Date(dms(n)).getUTCDay() === 6 ? addDays(n, 1) : n; };
+const nextWork = s => { let n = addDays(s, 1); while (new Date(dms(n)).getUTCDay() >= 5) n = addDays(n, 1); return n; };
 function renderPlan() {
   const P = D.plan, today = todayStr();
   if (!pWeek) pWeek = wkStart(today);
@@ -1124,10 +1126,12 @@ function planHtml() {
 }
 /* PW: המשימות והצוות של היום הפתוח, כפי שהם בטופס עכשיו */
 let PW = null;
-const workOf = row => Object.assign({ who: [], from: "", to: "", tasks: [], same: {} }, row && row.work ? JSON.parse(JSON.stringify(row.work)) : {});
+/* PW.h: השעות של כל עובד שנבחר. בשמירה: from/to של היום הן השעות הנפוצות, ו-hrs מחזיק רק את מי ששונה */
+const workOf = row => { const w = Object.assign({ who: [], from: "", to: "", tasks: [], same: {}, hrs: {} }, row && row.work ? JSON.parse(JSON.stringify(row.work)) : {}); w.h = {}; w.who.forEach(n => { w.h[n] = Object.assign({}, hoursOf(w, n)); }); return w; };
+const dayHours = w => { const cnt = {}; let best = null; w.who.forEach(n => { const h = hoursOf(w, n), k = h.from + "|" + h.to; cnt[k] = (cnt[k] || 0) + 1; if (!best || cnt[k] > cnt[best.from + "|" + best.to]) best = h; }); return best || { from: "", to: "" }; };
 const sameClean = (w, units) => { const o = {}; Object.keys(w.same || {}).sort().forEach(id => { if (w.same[id] > 0 && (!units || units[id])) o[id] = w.same[id]; }); return o; };
 const workClean = (w, units) => { if (!w) return null; const same = sameClean(w, units);
-  return !w.who.length && !w.tasks.length && !Object.keys(same).length ? null : { who: w.who.slice(), from: w.who.length ? w.from : "", to: w.who.length ? w.to : "", tasks: w.tasks.map(t => ({ k: t.k, d: t.d.replace(/\s+/g, " ").trim() })), same }; };
+  return !w.who.length && !w.tasks.length && !Object.keys(same).length ? null : (() => { const dh = dayHours(w), hrs = {}; w.who.forEach(n => { const h = hoursOf(w, n); if (h.from !== dh.from || h.to !== dh.to) hrs[n] = { from: h.from, to: h.to }; }); return { who: w.who.slice(), from: dh.from, to: dh.to, tasks: w.tasks.map(t => ({ k: t.k, d: t.d.replace(/\s+/g, " ").trim() })), same, hrs }; })(); };
 function lastHours() {                  // השעות של היום האחרון ששובץ בו מישהו, כדי לא להקליד כל פעם
   const d = D.plan.days.filter(x => x.work && x.work.who.length).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   return d ? { from: d.work.from, to: d.work.to } : { from: "07:00", to: "15:00" };
@@ -1139,7 +1143,7 @@ function workHtml() {
   if (!owner()) return auto + (Object.keys(PW.same).length ? `<div class="why">אריזה באותו יום: ${Object.keys(PW.same).map(id => esc(recName(id)) + " " + int(PW.same[id])).join(" · ")}</div>` : "") + (PW.tasks.length ? `<div class="why">${PW.tasks.map(t => esc(taskLine(t))).join(" · ")}</div>` : "") + `<div class="why">${PW.who.length ? "צוות: " + esc(whoLine(PW)) : "לא שובץ עובד."}</div>`;
   return `${auto}<div class="sec" style="margin:0 0 6px">מי עובד</div>
     ${names.length ? `<div class="wwho">${names.map(n => `<button data-ww="${esc(n)}" aria-pressed="${PW.who.indexOf(n) >= 0}">${esc(n)}</button>`).join("")}</div>` : '<div class="why">אין עובדים ברשימה. מוסיפים שורה בתפקיד "עובד" בגיליון "משתמשים".</div>'}
-    ${PW.who.length ? `<div class="whrs">שעות <input id="wFrom" type="time" value="${esc(PW.from)}" aria-label="שעת התחלה"> עד <input id="wTo" type="time" value="${esc(PW.to)}" aria-label="שעת סיום"></div>` : ""}
+    ${PW.who.map(n => `<div class="whrs"><b>${esc(n)}</b><input data-wf="${esc(n)}" type="time" value="${esc(hoursOf(PW, n).from)}" aria-label="שעת התחלה של ${esc(n)}"> עד <input data-wt="${esc(n)}" type="time" value="${esc(hoursOf(PW, n).to)}" aria-label="שעת סיום של ${esc(n)}"></div>`).join("")}
     <div class="sec" style="margin:14px 0 2px">משימות חוץ מייצור</div>
     ${PW.tasks.map((t, i) => `<div class="tk"><select data-tk="${i}" aria-label="סוג משימה">${Object.keys(kinds).map(k => `<option value="${k}"${k === t.k ? " selected" : ""}>${esc(kinds[k])}</option>`).join("")}</select>
       <input data-td="${i}" maxlength="80" value="${esc(t.d)}" placeholder="${t.k === "other" ? "מה עושים" : "פירוט (לא חובה)"}" autocomplete="off" aria-label="פירוט"><button class="rm" data-trm="${i}" aria-label="הסר משימה">✕</button></div>`).join("")}
@@ -1159,11 +1163,12 @@ function sameDraw(units) {
   }
   if (!ids.length) return;
   const rest = ids.map(id => recName(id) + " " + int(units[id] - (PW.same[id] || 0))).join(" · ");
-  $("pSameHint").textContent = "למחרת (" + dayOf(nextWork(openPlan.date)) + ") נארז: " + rest + " יח׳.";
+  $("pSameHint").textContent = "ביום העבודה הבא (" + dayOf(nextWork(openPlan.date)) + ") נארז: " + rest + " יח׳.";
 }
 function workSync() {                   // מהשדות אל PW
   if (!PW || !$("pWork")) return;
-  if ($("wFrom")) { PW.from = $("wFrom").value; PW.to = $("wTo").value; }
+  document.querySelectorAll("[data-wf]").forEach(el => { (PW.h[el.dataset.wf] = PW.h[el.dataset.wf] || {}).from = el.value; });
+  document.querySelectorAll("[data-wt]").forEach(el => { (PW.h[el.dataset.wt] = PW.h[el.dataset.wt] || {}).to = el.value; });
   document.querySelectorAll("[data-tk]").forEach(el => { const t = PW.tasks[+el.dataset.tk]; if (t) t.k = el.value; });
   document.querySelectorAll("[data-td]").forEach(el => { const t = PW.tasks[+el.dataset.td]; if (t) t.d = el.value; });
   document.querySelectorAll("[data-ps]").forEach(el => { const v = el.value.trim().replace(/,/g, ""), n = v === "" ? 0 : Number(v); if (n) PW.same[el.dataset.ps] = n; else delete PW.same[el.dataset.ps]; });
@@ -1175,8 +1180,9 @@ function workBad(units) {
   if (ids.some(id => !isFinite(sm[id]) || sm[id] < 0 || Math.round(sm[id]) !== sm[id])) return "אריזה באותו יום: מספר שלם של יחידות.";
   if (ids.some(id => sm[id] > units[id])) return "אי אפשר לארוז יותר ממה שמייצרים באותו יום.";
   if (ids.reduce((a, id) => a + sm[id], 0) > (D.plan.sameMax || 600)) return "ביום הייצור אורזים עד " + int(D.plan.sameMax || 600) + " יח׳. השאר נארז למחרת.";
-  if (PW.who.length && (!PW.from || !PW.to)) return "חסרות שעות העבודה.";
-  if (PW.who.length && PW.from >= PW.to) return "שעת הסיום צריכה להיות אחרי שעת ההתחלה.";
+  const noH = PW.who.find(n => !hoursOf(PW, n).from || !hoursOf(PW, n).to), badH = PW.who.find(n => hoursOf(PW, n).from >= hoursOf(PW, n).to);
+  if (noH) return "חסרות שעות העבודה של " + noH + ".";
+  if (badH) return "שעת הסיום של " + badH + " צריכה להיות אחרי שעת ההתחלה.";
   if (PW.tasks.some(t => t.k === "other" && !t.d.trim())) return 'במשימה מסוג "אחר" כותבים מה עושים.';
   return "";
 }
@@ -1909,7 +1915,7 @@ $("sheet").addEventListener("click", e => {
     return;
   }
   if (openPlan) {
-    if (t.dataset.ww != null) { workSync(); const i = PW.who.indexOf(t.dataset.ww); if (i >= 0) PW.who.splice(i, 1); else { if (!PW.who.length && !PW.from) Object.assign(PW, lastHours()); PW.who.push(t.dataset.ww); PW.who.sort((a, b) => (D.workers || []).indexOf(a) - (D.workers || []).indexOf(b)); } workDraw(); }
+    if (t.dataset.ww != null) { workSync(); const i = PW.who.indexOf(t.dataset.ww); if (i >= 0) { PW.who.splice(i, 1); delete PW.h[t.dataset.ww]; } else { PW.h[t.dataset.ww] = Object.assign({}, PW.who.length ? hoursOf(PW, PW.who[PW.who.length - 1]) : lastHours()); PW.who.push(t.dataset.ww); PW.who.sort((a, b) => (D.workers || []).indexOf(a) - (D.workers || []).indexOf(b)); } workDraw(); }
     else if (id === "tAdd") { workSync(); PW.tasks.push({ k: Object.keys(D.taskKinds)[0], d: "" }); workDraw(); const el = document.querySelector('[data-td="' + (PW.tasks.length - 1) + '"]'); if (el) el.focus(); }
     else if (t.dataset.trm != null) { workSync(); PW.tasks.splice(+t.dataset.trm, 1); workDraw(); }
     else if (t.dataset.q != null) { const inp = document.querySelector('[data-pu="' + t.dataset.for + '"]'); inp.value = t.dataset.q === "0" ? "" : t.dataset.q; planLive(); }
