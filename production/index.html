@@ -163,6 +163,21 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .pl .q { height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12.5px; color: var(--accent); }
 .need { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14.5px; }
 .need b { font-weight: 700; text-align: end; }
+/* משימות וצוות בלו"ז */
+.row .sub.tsk { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.row .sub.tsk span { background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+.row .sub.late { color: var(--warn-ink); }
+.wmsg { width: 100%; height: 46px; margin-top: 10px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 700; font-size: 15px; }
+.wwho { display: flex; flex-wrap: wrap; gap: 6px; }
+.wwho button { height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; }
+.wwho button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.whrs { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.whrs input { height: 42px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; font-weight: 700; direction: ltr; }
+.tk { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.tk select, .tk input { height: 42px; min-width: 0; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; }
+.tk .rm { width: 38px; height: 38px; border: 0; border-radius: 10px; background: transparent; color: var(--warn-ink); font-size: 16px; }
+.tadd { height: 42px; padding: 0 14px; margin-top: 8px; border-radius: 12px; border: 1.5px dashed var(--line); background: transparent; color: var(--accent); font-weight: 700; }
+.wtxt { white-space: pre-wrap; font: inherit; font-size: 14px; margin: 0; }
 .sec { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 4px 6px; }
 /* דף ההזמנות */
 .range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
@@ -384,6 +399,7 @@ table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; fo
   </div>
   <div class="seg" id="pSeg" role="group" aria-label="תצוגה"><button data-pv="week" aria-pressed="true">שבוע</button><button data-pv="month" aria-pressed="false">חודש</button><button data-pv="summary" aria-pressed="false">סיכום</button></div>
   <div class="wnav" id="pNav"><button id="pPrev">הקודם</button><div class="wl" id="pLabel"></div><button id="pNext">הבא</button></div>
+  <button class="wmsg" id="pMsg" hidden>העתק לו״ז שבועי לוואטסאפ</button>
   <div class="count" id="pCount"></div>
   <div class="list" id="pList"></div>
   <div class="foot" id="pFoot"></div>
@@ -961,6 +977,12 @@ const int = v => Math.round(v).toLocaleString("he-IL");
 const pct1 = v => (Math.round(v * 1000) / 10) + "%";
 const recName = id => { const r = D.recipes.find(x => x.id === id); return r ? r.name : "מתכון שנמחק"; };
 const unitsText = u => Object.keys(u).sort((a, b) => u[b] - u[a]).map(id => recName(id) + " " + int(u[id])).join(" · ");
+/* משימות וצוות: מעבר לייצור, יום מחזיק גם משימות אחרות ומי עובד ובאילו שעות (work, מהשרת) */
+const taskLine = t => { const n = (D.taskKinds || {})[t.k] || "אחר"; return t.k === "other" ? (t.d || n) : n + (t.d ? ": " + t.d : ""); };
+const whoLine = w => w && w.who.length ? w.who.join(", ") + " " + w.from + "–" + w.to : "";
+const dayHas = d => !!d && (d.total > 0 || d.actual != null || !!d.note || !!d.work);
+const sameOf = d => { const o = {}, x = d && d.work && d.work.same || {}; Object.keys(x).forEach(id => { const n = Math.min(x[id], d.units[id] || 0); if (n > 0) o[id] = n; }); return o; };
+const nextWork = s => { const n = addDays(s, 1); return new Date(dms(n)).getUTCDay() === 6 ? addDays(n, 1) : n; };
 function renderPlan() {
   const P = D.plan, today = todayStr();
   if (!pWeek) pWeek = wkStart(today);
@@ -972,7 +994,7 @@ function renderPlan() {
   $("pPlanned").textContent = w ? int(w.planned) : "0"; $("pActual").textContent = w && w.actual ? int(w.actual) : "–";
   /* הפחת: רק מימים שכבר הוזן בהם "בפועל", כדי שימים עתידיים לא ייראו כפחת */
   $("pWaste").textContent = w && w.waste != null ? pct1(w.waste) : "–";
-  $("pNav").hidden = pView === "summary";
+  $("pNav").hidden = pView === "summary"; $("pMsg").hidden = pView !== "week";
   if (pView === "summary") return renderPlanSummary(P);
   if (isMonth) return renderPlanMonth(P, today);
   $("pLabel").innerHTML = wkLabel(pWeek) + (pWeek === wkStart(today) ? "<small>השבוע</small>" : "<small>לחיצה חוזרת להשבוע</small>");
@@ -981,15 +1003,19 @@ function renderPlan() {
   let html = `<button class="row${st ? "" : " rest"}" data-stock="${pWeek}"><div class="name">מלאי שייקים${st ? "" : " · לא נספר"}</div>
     ${st ? `<div class="price cnt"><span class="num">${int(st.total)}</span><small>יח׳ במלאי</small></div><div class="sub">${esc(unitsText(st.units))}</div>` : '<div class="sub">ספירת מוצר מוגמר לשבוע הזה</div>'}</button>`;
   for (let i = 0; i < 7; i++) {
-    const date = addDays(pWeek, i), d = byDate[date], isT = date === today;
-    if (!d) { html += `<button class="row rest${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? " · היום" : ""}</div><div class="sub">אין ייצור מתוכנן</div></button>`; continue; }
-    const right = `<div class="price cnt"><span class="num">${int(d.total)}</span><small>יח׳ מתוכננות</small></div>`;
-    html += `<button class="row${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? '<span class="badge">היום</span>' : ""}${d.total && d.actual == null && date < today ? '<span class="badge warn">חסר בפועל</span>' : ""}</div>${right}
-      <div class="sub">${esc(unitsText(d.units) || "בלי יחידות")}${d.actual != null ? " · בפועל " + int(d.actual) + " · פחת " + pct1(d.waste || 0) : ""}${d.note ? " · " + esc(d.note) : ""}</div></button>`;
+    const date = addDays(pWeek, i), d = byDate[date], isT = date === today, wk = d && d.work, pk = (P.packs || {})[date] || [], sm = sameOf(d);
+    const chips = Object.keys(sm).map(id => "אריזה באותו יום: " + recName(id) + " " + int(sm[id])).concat(pk.map(x => "אריזה: " + recName(x.id) + " " + int(x.units)), wk ? wk.tasks.map(taskLine) : []);
+    const prod = !!d && (d.total > 0 || d.actual != null || !!d.note);
+    if (!prod && !chips.length && !(wk && wk.who.length)) { html += `<button class="row rest${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? " · היום" : ""}</div><div class="sub">אין ייצור ואין משימות</div></button>`; continue; }
+    const extra = (chips.length ? `<div class="sub tsk">${chips.map(c => "<span>" + esc(c) + "</span>").join("")}</div>` : "")
+      + (wk && wk.who.length ? `<div class="sub">צוות: ${esc(whoLine(wk))}</div>` : date >= today ? '<div class="sub late">לא שובץ עובד</div>' : "");
+    const head = `<div class="name">${dayOf(date)}${isT ? '<span class="badge">היום</span>' : ""}${prod && d.total && d.actual == null && date < today ? '<span class="badge warn">חסר בפועל</span>' : ""}</div>`;
+    html += `<button class="row${isT ? " today" : ""}" data-day="${date}">${head}${prod ? `<div class="price cnt"><span class="num">${int(d.total)}</span><small>יח׳ מתוכננות</small></div>
+      <div class="sub">${esc(unitsText(d.units) || "בלי יחידות")}${d.actual != null ? " · בפועל " + int(d.actual) + " · פחת " + pct1(d.waste || 0) : ""}${d.note ? " · " + esc(d.note) : ""}</div>` : ""}${extra}</button>`;
   }
   $("pCount").textContent = w ? w.days + " ימי ייצור · " + qty(P.days.filter(d => d.week === pWeek).reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בשבוע הזה";
   $("pList").innerHTML = html;
-  $("pFoot").textContent = "לחיצה על יום פותחת אותו לתכנון ולהזנת מה שיוצר בפועל. הפחת מחושב על המוצר המוגמר: מתוכנן פחות בפועל.";
+  $("pFoot").textContent = "לחיצה על יום פותחת אותו: ייצור, משימות אחרות, מי עובד, ומה שיוצר בפועל. הפחת מחושב על המוצר המוגמר: מתוכנן פחות בפועל.";
 }
 /* יומן חודשי: שבוע בכל שורה, מיום ראשון עד שבת. לחיצה על יום פותחת אותו. */
 let pMonth = "";
@@ -1002,11 +1028,16 @@ function renderPlanMonth(P, today) {
   for (let i = 0; i < lead; i++) html += '<div class="pad"></div>';
   for (let n = 1; n <= days; n++) {
     const date = pMonth + "-" + (n < 10 ? "0" : "") + n, d = byDate[date], isT = date === today;
+    const pkM = (P.packs || {})[date] || [];
+    if ((!d || !d.total) && (pkM.length || (d && d.work && d.work.tasks.length))) {          // יום בלי ייצור שיש בו אריזה או משימות
+      const tn = (pkM.length ? ["אריזה"] : []).concat(d && d.work ? d.work.tasks.map(t => t.k === "other" ? t.d : (D.taskKinds || {})[t.k]) : []).filter((v, i, a) => a.indexOf(v) === i);
+      html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${tn.length} משימות"><span class="dn">${n}</span>${tn.slice(0, 3).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${tn.length > 3 ? `<span class="dr">ועוד ${tn.length - 3}</span>` : ""}</button>`; continue;
+    }
     if (!d || !d.total) { html += `<button class="none${isT ? " today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, אין ייצור"><span class="dn">${n}</span></button>`; continue; }
     const names = Object.keys(d.units).sort((a, b) => d.units[b] - d.units[a]).map(recName);
     const act = d.actual != null ? `<span class="da" title="יוצר בפועל">✓ ${int(d.actual)}</span>` : date < today ? '<span class="da bad">חסר ✓</span>' : "";
     html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${int(d.total)} יחידות"><span class="dn">${n}</span><span class="du">${int(d.total)}</span>
-      ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${act}</button>`;
+      ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${pkM.length + (d.work ? d.work.tasks.length : 0) ? `<span class="dr">+ ${pkM.length ? "אריזה" : d.work.tasks.length + " משימות"}</span>` : ""}${act}</button>`;
   }
   const inM = P.days.filter(d => d.date.slice(0, 7) === pMonth && d.total);
   $("pCount").textContent = inM.length ? inM.length + " ימי ייצור · " + qty(inM.reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בחודש הזה";
@@ -1078,6 +1109,7 @@ function planHtml() {
     <div id="pLines">${on.map(line).join("")}${on.length && off.length ? '<div class="sec" style="margin-inline:0">שאר המתכונים</div>' : ""}${off.map(line).join("")}</div>
     <div class="tot" id="pTot"></div>
   </div>
+  ${isDay ? `<div class="card"><h4>צוות ומשימות נוספות</h4><div id="pWork">${workHtml()}</div></div>` : ""}
   ${isDay ? `<div class="card"><h4>מה יוצר בפועל</h4>
     ${field("pActualIn", "יחידות שיצאו בפועל", row && row.actual != null ? row.actual : "", "n", 'inputmode="numeric" placeholder="ממלאים אחרי הייצור" ' + ro)}
     <div class="why" id="pGap"></div>
@@ -1090,6 +1122,64 @@ function planHtml() {
   ${row && row.at ? `<div class="foot">עודכן ${esc(row.at)}${row.by ? " · " + esc(row.by) : ""}</div>` : ""}
   ${owner() ? `<div class="btns">${row ? '<button class="btn del" id="pDelBtn">' + (isDay ? "מחק תכנון" : "מחק") + "</button>" : ""}<button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>` : ""}`;
 }
+/* PW: המשימות והצוות של היום הפתוח, כפי שהם בטופס עכשיו */
+let PW = null;
+const workOf = row => Object.assign({ who: [], from: "", to: "", tasks: [], same: {} }, row && row.work ? JSON.parse(JSON.stringify(row.work)) : {});
+const sameClean = (w, units) => { const o = {}; Object.keys(w.same || {}).sort().forEach(id => { if (w.same[id] > 0 && (!units || units[id])) o[id] = w.same[id]; }); return o; };
+const workClean = (w, units) => { if (!w) return null; const same = sameClean(w, units);
+  return !w.who.length && !w.tasks.length && !Object.keys(same).length ? null : { who: w.who.slice(), from: w.who.length ? w.from : "", to: w.who.length ? w.to : "", tasks: w.tasks.map(t => ({ k: t.k, d: t.d.replace(/\s+/g, " ").trim() })), same }; };
+function lastHours() {                  // השעות של היום האחרון ששובץ בו מישהו, כדי לא להקליד כל פעם
+  const d = D.plan.days.filter(x => x.work && x.work.who.length).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  return d ? { from: d.work.from, to: d.work.to } : { from: "07:00", to: "15:00" };
+}
+function workHtml() {
+  const kinds = D.taskKinds || {}, names = (D.workers || []).concat(PW.who.filter(n => (D.workers || []).indexOf(n) < 0));
+  const pk = (D.plan.packs || {})[openPlan.date] || [];
+  const auto = pk.length ? `<div class="why" style="margin-bottom:10px"><b>אריזה היום, מהייצור של ${pk.map(x => dmy(x.from)).filter((v, i, a) => a.indexOf(v) === i).join(", ")}:</b> ${pk.map(x => esc(recName(x.id)) + " " + int(x.units)).join(" · ")} יח׳. נוסף לבד, לפי הכלל.</div>` : "";
+  if (!owner()) return auto + (Object.keys(PW.same).length ? `<div class="why">אריזה באותו יום: ${Object.keys(PW.same).map(id => esc(recName(id)) + " " + int(PW.same[id])).join(" · ")}</div>` : "") + (PW.tasks.length ? `<div class="why">${PW.tasks.map(t => esc(taskLine(t))).join(" · ")}</div>` : "") + `<div class="why">${PW.who.length ? "צוות: " + esc(whoLine(PW)) : "לא שובץ עובד."}</div>`;
+  return `${auto}<div class="sec" style="margin:0 0 6px">מי עובד</div>
+    ${names.length ? `<div class="wwho">${names.map(n => `<button data-ww="${esc(n)}" aria-pressed="${PW.who.indexOf(n) >= 0}">${esc(n)}</button>`).join("")}</div>` : '<div class="why">אין עובדים ברשימה. מוסיפים שורה בתפקיד "עובד" בגיליון "משתמשים".</div>'}
+    ${PW.who.length ? `<div class="whrs">שעות <input id="wFrom" type="time" value="${esc(PW.from)}" aria-label="שעת התחלה"> עד <input id="wTo" type="time" value="${esc(PW.to)}" aria-label="שעת סיום"></div>` : ""}
+    <div class="sec" style="margin:14px 0 2px">משימות חוץ מייצור</div>
+    ${PW.tasks.map((t, i) => `<div class="tk"><select data-tk="${i}" aria-label="סוג משימה">${Object.keys(kinds).map(k => `<option value="${k}"${k === t.k ? " selected" : ""}>${esc(kinds[k])}</option>`).join("")}</select>
+      <input data-td="${i}" maxlength="80" value="${esc(t.d)}" placeholder="${t.k === "other" ? "מה עושים" : "פירוט (לא חובה)"}" autocomplete="off" aria-label="פירוט"><button class="rm" data-trm="${i}" aria-label="הסר משימה">✕</button></div>`).join("")}
+    ${PW.tasks.length < 12 ? '<button class="tadd" id="tAdd">+ הוסף משימה</button>' : ""}
+    <div id="pSame" data-key="-"></div>`;
+}
+/* אריזה ביום הייצור עצמו: רק כשחסר להזמנות, עד D.plan.sameMax יח׳ ביום. השאר נארז ביום העבודה הבא (הכלל של אריאל, 19/12) */
+function sameDraw(units) {
+  const box = $("pSame"); if (!box) return;
+  const ids = Object.keys(units).sort((a, b) => units[b] - units[a]), key = ids.join(",");
+  Object.keys(PW.same).forEach(id => { if (!units[id]) delete PW.same[id]; });
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = ids.length ? `<div class="sec" style="margin:14px 0 2px">אריזה כבר היום (רק כשחסר להזמנות, עד ${int(D.plan.sameMax || 600)} יח׳)</div>
+      ${ids.map(id => `<div class="pl"><b>${esc(recName(id))}</b><input data-ps="${esc(id)}" value="${PW.same[id] || ""}" inputmode="numeric" placeholder="0" aria-label="לארוז היום ${esc(recName(id))}"><span></span><span></span></div>`).join("")}
+      <div class="why" id="pSameHint"></div>` : "";
+  }
+  if (!ids.length) return;
+  const rest = ids.map(id => recName(id) + " " + int(units[id] - (PW.same[id] || 0))).join(" · ");
+  $("pSameHint").textContent = "למחרת (" + dayOf(nextWork(openPlan.date)) + ") נארז: " + rest + " יח׳.";
+}
+function workSync() {                   // מהשדות אל PW
+  if (!PW || !$("pWork")) return;
+  if ($("wFrom")) { PW.from = $("wFrom").value; PW.to = $("wTo").value; }
+  document.querySelectorAll("[data-tk]").forEach(el => { const t = PW.tasks[+el.dataset.tk]; if (t) t.k = el.value; });
+  document.querySelectorAll("[data-td]").forEach(el => { const t = PW.tasks[+el.dataset.td]; if (t) t.d = el.value; });
+  document.querySelectorAll("[data-ps]").forEach(el => { const v = el.value.trim().replace(/,/g, ""), n = v === "" ? 0 : Number(v); if (n) PW.same[el.dataset.ps] = n; else delete PW.same[el.dataset.ps]; });
+}
+function workDraw() { $("pWork").innerHTML = workHtml(); planLive(); }
+function workBad(units) {
+  if (!PW) return "";
+  const sm = sameClean(PW, units), ids = Object.keys(sm);
+  if (ids.some(id => !isFinite(sm[id]) || sm[id] < 0 || Math.round(sm[id]) !== sm[id])) return "אריזה באותו יום: מספר שלם של יחידות.";
+  if (ids.some(id => sm[id] > units[id])) return "אי אפשר לארוז יותר ממה שמייצרים באותו יום.";
+  if (ids.reduce((a, id) => a + sm[id], 0) > (D.plan.sameMax || 600)) return "ביום הייצור אורזים עד " + int(D.plan.sameMax || 600) + " יח׳. השאר נארז למחרת.";
+  if (PW.who.length && (!PW.from || !PW.to)) return "חסרות שעות העבודה.";
+  if (PW.who.length && PW.from >= PW.to) return "שעת הסיום צריכה להיות אחרי שעת ההתחלה.";
+  if (PW.tasks.some(t => t.k === "other" && !t.d.trim())) return 'במשימה מסוג "אחר" כותבים מה עושים.';
+  return "";
+}
 function planRead() {                   // מה שכתוב עכשיו בטופס
   const units = {}; let bad = false;
   document.querySelectorAll("[data-pu]").forEach(i => { const s = i.value.trim().replace(/,/g, ""); if (s === "") return; const n = Number(s); if (!isFinite(n) || n < 0 || Math.round(n) !== n) { bad = true; return; } if (n > 0) units[i.dataset.pu] = n; });
@@ -1098,11 +1188,13 @@ function planRead() {                   // מה שכתוב עכשיו בטופס
   return { units, actual, note: $("pNote") ? $("pNote").value.trim() : "", bad };
 }
 function planLive() {
+  workSync();
   const f = planRead(), row = planRow(), isDay = openPlan.kind === "day";
+  if (isDay && owner()) sameDraw(f.units);
   let total = 0, kg = 0; const need = {};
   Object.keys(f.units).forEach(id => { const r = D.recipes.find(x => x.id === id), n = f.units[id]; total += n; kg += n * (r ? r.unitKg : D.unitKg);
     if (r) r.lines.forEach(l => { if (l.kg) need[l.m] = (need[l.m] || 0) + l.kg * n; }); });
-  document.querySelectorAll(".pl").forEach(el => el.classList.toggle("on", !!f.units[el.querySelector("[data-pu]").dataset.pu]));
+  document.querySelectorAll("#pLines .pl").forEach(el => el.classList.toggle("on", !!f.units[el.querySelector("[data-pu]").dataset.pu]));
   $("pTot").innerHTML = `<span>סה״כ יחידות</span><b class="num${f.bad ? " bad" : ""}">${f.bad ? "מספר שלם בלבד" : int(total)}</b>` + (isDay ? `<span>סה״כ ק״ג מוצר</span><b><span class="num">${qty(kg)}</span> ק״ג</b>` : "");
   if (isDay) {
     $("pGap").textContent = f.actual === "" || !total || f.bad ? "" : "פער " + int(total - f.actual) + " יח׳ · ביצוע " + pct1(f.actual / total) + " · פחת " + pct1(Math.max(total - f.actual, 0) / total);
@@ -1111,7 +1203,8 @@ function planLive() {
   }
   if (owner()) {
     const was = { units: row ? row.units : {}, actual: row && row.actual != null ? row.actual : "", note: row ? row.note : "" };
-    const same = JSON.stringify(Object.keys(f.units).sort().map(k => [k, f.units[k]])) === JSON.stringify(Object.keys(was.units).sort().map(k => [k, was.units[k]])) && String(f.actual) === String(was.actual) && f.note === was.note;
+    const same = JSON.stringify(Object.keys(f.units).sort().map(k => [k, f.units[k]])) === JSON.stringify(Object.keys(was.units).sort().map(k => [k, was.units[k]])) && String(f.actual) === String(was.actual) && f.note === was.note
+      && (!isDay || JSON.stringify(workClean(PW, f.units)) === JSON.stringify(row && row.work ? workClean(workOf(row), row.units) : null));
     $("saveBtn").disabled = same || f.bad;
   }
 }
@@ -1119,16 +1212,19 @@ function planLive() {
    תקלה שאריאל דיווח (28/11): השדה היה רק "קפיצה ליום" עם כפתור נפרד, ושמירה אחרי שינוי התאריך נשארה על היום המקורי. */
 function planRetarget(date) {
   if (!date || date === openPlan.date) return;
-  const f = planRead(), exists = D.plan.days.some(d => d.date === date);
+  workSync();
+  const f = planRead(), exists = D.plan.days.some(d => d.date === date && dayHas(d)), keep = PW;
   showPlan("day", date);
   if (exists) return toast("ב-" + dmy(date) + " כבר יש תכנון. פתחתי אותו.");
+  PW = keep; $("pWork").innerHTML = workHtml();
   Object.keys(f.units).forEach(id => { const i = document.querySelector('[data-pu="' + id + '"]'); if (i) i.value = f.units[id]; });
   if ($("pActualIn") && f.actual !== "") $("pActualIn").value = f.actual;
   if ($("pNote")) $("pNote").value = f.note;
   planLive();
 }
 function showPlan(kind, date) {
-  openPlan = { kind, date: kind === "stock" ? wkStart(date) : date }; open = null; openRec = null; openDel = null;
+  openPlan = { kind, date: kind === "stock" ? wkStart(date) : date }; open = null; openRec = null; openDel = null; openMsg = null;
+  PW = kind === "day" ? workOf(planRow()) : null;
   $("sheet").innerHTML = planHtml();
   $("scrim").hidden = false; $("sheet").scrollTop = 0;
   planLive();
@@ -1147,8 +1243,12 @@ function planAction(extra, okMsg, goTo) {
 function savePlanSheet() {
   const f = planRead(), row = planRow(), was = openPlan;
   if (f.bad) return toast("מספר היחידות צריך להיות מספר שלם.", true);
+  workSync();
+  if (was.kind === "day" && workBad(f.units)) return toast(workBad(f.units), true);
+  const fields = { units: f.units, actual: f.actual, note: f.note };
+  if (was.kind === "day") fields.work = workClean(PW, f.units);
   $("saveBtn").disabled = true; sync("שומר…");
-  Backend.call("savePlan", { kind: was.kind, date: was.date, rev: row ? row.rev : undefined, fields: { units: f.units, actual: f.actual, note: f.note } }).then(r => {
+  Backend.call("savePlan", { kind: was.kind, date: was.date, rev: row ? row.rev : undefined, fields }).then(r => {
     adopt(r);
     if (r.conflict) { toast(r.conflict, true); showPlan(was.kind, was.date); return; }
     pWeek = wkStart(was.date); if (pView === "summary") pView = "week"; if (was.kind === "day") pMonth = was.date.slice(0, 7); renderPlan();
@@ -1599,10 +1699,31 @@ function closePrint() { $("printView").hidden = true; $("pvBody").innerHTML = ""
 /* ---- הודעות להעתקה (וואטסאפ). הטקסט נבנה בשרת (dailyMessages), אותו טקסט שהבוט מקבל בפעולה messages ---- */
 const dailyMsg = kind => (WM || {})[kind === "eve" ? "evening" : kind === "mor" ? "morning" : "cook"] || "";
 function copyDaily(kind) {
-  const text = dailyMsg(kind), done = () => toast("ההודעה הועתקה ✓");
+  const text = dailyMsg(kind);
   if (!text) return toast("אין מה לשלוח ליום הזה.", true);
+  copyText(text);
+}
+function copyText(text) {
+  const done = () => toast("ההודעה הועתקה ✓");
   const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("לא הצלחתי להעתיק", true); } ta.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+/* הלו"ז השבועי כהודעה לקבוצת הצוות. הטקסט נבנה בשרת (weekMessage), מהמצב השמור. רק אריאל שולח: המערכת מעתיקה ולא שולחת. */
+let openMsg = null;
+function showWeekMsg() {
+  const b = $("pMsg"), wk = pWeek;
+  b.disabled = true; b.textContent = "מכין את ההודעה…";
+  Backend.call("weekMessage", { week: wk }).then(r => {
+    const text = r.week.text;
+    if (!text) return toast("אין מה לשלוח: בשבוע הזה אין ייצור, משימות או שיבוץ.", true);
+    close(); openMsg = text;
+    $("sheet").innerHTML = `<div class="hd"><div><h3>לו״ז שבועי לצוות</h3><small>שבוע ${wkLabel(wk)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+      <div class="card"><pre class="wtxt">${esc(text)}</pre></div>
+      <div class="why" style="margin:8px 4px 0">ההודעה מועתקת, ואתה מדביק אותה בקבוצת הוואטסאפ. המערכת לא שולחת בעצמה.</div>
+      <div class="btns"><button class="btn" id="cancelBtn">סגור</button><button class="btn primary" id="wkCopy">העתק הודעה</button></div>`;
+    $("scrim").hidden = false; $("sheet").scrollTop = 0;
+  }).catch(e => toast(e.message, true)).then(() => { b.disabled = false; b.textContent = "העתק לו״ז שבועי לוואטסאפ"; });
 }
 
 const cur = () => D.materials.find(m => m.id === open);
@@ -1681,7 +1802,7 @@ document.addEventListener("visibilitychange", () => {
   }).catch(() => {});
 });
 
-function close() { openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
+function close() { openMsg = null; PW = null; openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
 function dirtyCheck() { if (open && open !== "new" && owner()) $("saveBtn").disabled = !Object.keys(collect(cur())).length; }
 
 function save() {
@@ -1759,6 +1880,7 @@ $("pSeg").addEventListener("click", e => { const b = e.target.closest("[data-pv]
 const pStep = n => { if (pView === "month") pMonth = addMonths(pMonth, n); else pWeek = addDays(pWeek, 7 * n); renderPlan(); };
 $("pPrev").addEventListener("click", () => pStep(-1));
 $("pNext").addEventListener("click", () => pStep(1));
+$("pMsg").addEventListener("click", showWeekMsg);
 $("pLabel").addEventListener("click", () => { pWeek = wkStart(todayStr()); pMonth = todayStr().slice(0, 7); renderPlan(); });
 $("dList").addEventListener("click", e => { const b = e.target.closest("[data-did]"); if (b) showDel(b.dataset.did); });
 $("dChips").addEventListener("click", e => { const b = e.target.closest("[data-m],[data-unit]"); if (!b) return; if (b.dataset.unit) dUnit = b.dataset.unit; else { dMonth = b.dataset.m; dWarnOnly = false; } renderDeliveries(); });
@@ -1775,6 +1897,7 @@ $("scrim").addEventListener("click", e => { if (e.target === $("scrim")) close()
 $("sheet").addEventListener("click", e => {
   const id = e.target.id, t = e.target;
   if (id === "xBtn" || id === "cancelBtn") return close();
+  if (openMsg) { if (id === "wkCopy") copyText(openMsg); return; }
   if (openLab) {
     if (id === "labOk") decideLab(true);
     else if (id === "labNo") { if (t.classList.contains("sure")) return decideLab(false); t.classList.add("sure"); t.textContent = "לדחות? לחיצה נוספת"; }
@@ -1786,14 +1909,17 @@ $("sheet").addEventListener("click", e => {
     return;
   }
   if (openPlan) {
-    if (t.dataset.q != null) { const inp = document.querySelector('[data-pu="' + t.dataset.for + '"]'); inp.value = t.dataset.q === "0" ? "" : t.dataset.q; planLive(); }
+    if (t.dataset.ww != null) { workSync(); const i = PW.who.indexOf(t.dataset.ww); if (i >= 0) PW.who.splice(i, 1); else { if (!PW.who.length && !PW.from) Object.assign(PW, lastHours()); PW.who.push(t.dataset.ww); PW.who.sort((a, b) => (D.workers || []).indexOf(a) - (D.workers || []).indexOf(b)); } workDraw(); }
+    else if (id === "tAdd") { workSync(); PW.tasks.push({ k: Object.keys(D.taskKinds)[0], d: "" }); workDraw(); const el = document.querySelector('[data-td="' + (PW.tasks.length - 1) + '"]'); if (el) el.focus(); }
+    else if (t.dataset.trm != null) { workSync(); PW.tasks.splice(+t.dataset.trm, 1); workDraw(); }
+    else if (t.dataset.q != null) { const inp = document.querySelector('[data-pu="' + t.dataset.for + '"]'); inp.value = t.dataset.q === "0" ? "" : t.dataset.q; planLive(); }
     else if (id === "pDelBtn") { if (t.classList.contains("sure")) return planAction({ remove: true }, "התכנון נמחק"); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; }
     else if (id === "pMoveBtn") {
       const to = $("pMoveTo").value;
       if (!to || to === openPlan.date) return toast("בוחרים תאריך אחר.", true);
       if (!$("saveBtn").disabled) return toast("יש שינויים שלא נשמרו. שומרים קודם, ואז מעבירים.", true);
       /* בתאריך החדש כבר יש ייצור: מתריעים מה יש שם, ולחיצה נוספת מצרפת (כמה טעמים באותו יום) */
-      const there = D.plan.days.find(d => d.date === to && (Object.keys(d.units || {}).length || d.actual != null || d.note));
+      const there = D.plan.days.find(d => d.date === to && (Object.keys(d.units || {}).length || d.actual != null || d.note || d.work));
       if (there && !(t.classList.contains("sure") && t.dataset.to === to)) {
         const names = Object.keys(there.units || {}).map(id => { const r = (D.recipes || []).find(x => String(x.id) === String(id)); return (r ? r.name : id) + " " + there.units[id]; }).join(", ");
         t.classList.add("sure"); t.dataset.to = to; t.textContent = "לצרף? לחיצה נוספת";
