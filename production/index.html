@@ -509,6 +509,7 @@ function setPage(pg) {
   $("pPrices").hidden = page !== "prices"; $("pRecipes").hidden = page !== "recipes"; $("pDeliveries").hidden = page !== "deliveries"; $("pPlan").hidden = page !== "plan"; $("pCounts").hidden = page !== "counts"; $("pStock").hidden = page !== "stock"; $("pOrders").hidden = page !== "orders"; $("pDaily").hidden = page !== "daily";
   if (page === "orders") loadOrders();
   if (page === "daily") loadDaily();
+  if (dayOld()) recheck(false);                                 // הדף פתוח מאתמול: מביאים את היום הנכון
   document.querySelectorAll(".tabs [data-page]").forEach(b => b.dataset.page === page ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   $("addBtn").textContent = page === "recipes" ? "+ מתכון חדש" : page === "deliveries" ? "+ אספקה" : page === "plan" ? "+ תכנון ליום" : page === "counts" ? "+ ספירה" : "+ חומר חדש";
   $("addBtn").hidden = !owner() || page === "stock" || page === "orders" || page === "daily";      // בדפי המלאי, ההזמנות והעבודה היומית אין מה להוסיף: הם מחושבים
@@ -1797,16 +1798,21 @@ function decideLab(ok) {
     toast(!ok ? "נדחה. המתכון בייצור לא השתנה" : q.target ? q.name + " עודכן בייצור ✓" : q.name + " נוסף לייצור ✓");
   }).catch(e => { sync("לא נשמר", true); toast(e.message, true); if (openLab === was && $("labOk")) { $("labOk").disabled = false; $("labNo").disabled = false; } });
 }
-/* חוזרים לדף אחרי שליחה מפיתוח הטעמים: בודקים אם נוספה בקשה, בלי להפריע לחלון פתוח */
+/* חוזרים לדף: טוענים מחדש מהשרת. שתי סיבות. (1) נוספה בקשה מפיתוח הטעמים. (2) התאריך התחלף: דף שנשאר פתוח כמה ימים
+   המשיך להציג מלאי וחוסרים של היום שבו נפתח ("מהיום והלאה" התחיל מלפני שלושה ימים). לא מפריעים לחלון פתוח: שם רק ההודעה מתעדכנת,
+   והטעינה המלאה תקרה בחזרה הבאה לדף או במעבר בין מסכים. */
 let labSeen = 0;
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !owner() || Date.now() - labSeen < 5000) return;
+function dayOld() { return !!(D && D.stock && D.stock.today && D.stock.today !== todayStr()); }
+function recheck(force) {
+  if (!D || Date.now() - labSeen < (force ? 5000 : 300000)) return;
   labSeen = Date.now();
   Backend.call("load").then(x => {
-    if (JSON.stringify(x.lab) === JSON.stringify(D.lab)) return;
-    if ($("scrim").hidden && $("printView").hidden) adopt(x); else { D.lab = x.lab; renderLab(); }
+    const day = !!(x.stock && D.stock && x.stock.today !== D.stock.today), lab = JSON.stringify(x.lab) !== JSON.stringify(D.lab);
+    if (!day && !lab) return;
+    if ($("scrim").hidden && $("printView").hidden) adopt(x); else if (lab) { D.lab = x.lab; renderLab(); }
   }).catch(() => {});
-});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (owner() || dayOld())) recheck(true); });
 
 function close() { openMsg = null; PW = null; openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
 function dirtyCheck() { if (open && open !== "new" && owner()) $("saveBtn").disabled = !Object.keys(collect(cur())).length; }
