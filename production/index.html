@@ -1726,11 +1726,62 @@ function showWeekMsg() {
     if (!text) return toast("אין מה לשלוח: בשבוע הזה אין ייצור, משימות או שיבוץ.", true);
     close(); openMsg = text;
     $("sheet").innerHTML = `<div class="hd"><div><h3>לו״ז שבועי לצוות</h3><small>שבוע ${wkLabel(wk)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
-      <div class="card"><pre class="wtxt">${esc(text)}</pre></div>
-      <div class="why" style="margin:8px 4px 0">ההודעה מועתקת, ואתה מדביק אותה בקבוצת הוואטסאפ. המערכת לא שולחת בעצמה.</div>
-      <div class="btns"><button class="btn" id="cancelBtn">סגור</button><button class="btn primary" id="wkCopy">העתק הודעה</button></div>`;
+      <div class="card" style="padding:6px"><img id="wkImg" alt="לו״ז שבועי" style="display:block;width:100%;border-radius:8px"></div>
+      <div class="why" style="margin:8px 4px 0">״העתק תמונה״ מעתיק את הלו״ז כמו שהוא נראה כאן, ואתה מדביק בקבוצת הוואטסאפ. בטלפון נפתח חלון שיתוף. אם ההעתקה לא עובדת: לחיצה ימנית (בטלפון לחיצה ארוכה) על התמונה ← העתקה. המערכת לא שולחת בעצמה.</div>
+      <div class="btns" style="flex-wrap:wrap"><button class="btn" id="cancelBtn">סגור</button><button class="btn" id="wkText">העתק טקסט</button><button class="btn" id="wkPrint">הדפס</button><button class="btn primary" id="wkCopy" style="flex-basis:100%">העתק תמונה</button></div>`;
+    const cv = weekCanvas(text); $("wkImg").src = cv.toDataURL("image/png"); openImg = null; cv.toBlob(b => openImg = b, "image/png");
     $("scrim").hidden = false; $("sheet").scrollTop = 0;
   }).catch(e => toast(e.message, true)).then(() => { b.disabled = false; b.textContent = "העתק לו״ז שבועי לוואטסאפ"; });
+}
+
+/* הלו"ז השבועי כתמונה: וואטסאפ מקבל טקסט בלי עיצוב, ותמונה נשארת כמו שהיא. מצוירת מאותו טקסט של השרת, כך שאין שני מקורות. */
+let openImg = null;
+function wrapText(ctx, s, max) { const out = []; let c = ""; s.split(" ").forEach(w => { const t = c ? c + " " + w : w; if (c && ctx.measureText(t).width > max) { out.push(c); c = w; } else c = t; }); if (c) out.push(c); return out; }
+function weekCanvas(text) {
+  const B = text.split("\n\n").map(b => b.split("\n")), W = 600, pad = 18, dayW = 118, bodyW = W - pad * 2 - dayW - 28, S = 2, headH = 70;
+  const ff = getComputedStyle(document.body).fontFamily, f = (w, px) => w + " " + px + "px " + ff;
+  const cv = document.createElement("canvas"); let ctx = cv.getContext("2d");
+  const days = B.slice(1).map(b => {
+    const m = /^\*(.+?)\*(?: · (.*))?$/.exec(b[0]) || [0, b[0], ""], off = m[2] === "אין עבודה", i = m[1].lastIndexOf(" ");
+    ctx.font = f(600, 15); const who = m[2] && !off ? wrapText(ctx, m[2], bodyW) : [];
+    ctx.font = f(400, 17); const rows = b.slice(1).map(l => wrapText(ctx, l.replace(/^☐ /, ""), bodyW - 28));
+    return { name: m[1].slice(0, i), date: m[1].slice(i + 1), off, who, rows, h: Math.max(58, 24 + who.length * 21 + (who.length && rows.length ? 8 : 0) + rows.reduce((a, r) => a + r.length * 24 + 5, 0)) };
+  });
+  const H = headH + 14 + days.reduce((a, d) => a + d.h + 8, 0) + 10;
+  cv.width = W * S; cv.height = H * S; ctx = cv.getContext("2d"); ctx.scale(S, S); ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#8c5470"; ctx.fillRect(0, 0, W, headH);
+  ctx.fillStyle = "#fff"; ctx.font = f(700, 26); ctx.fillText(B[0][0].replace(/\*/g, ""), W - pad, headH / 2 + 1);
+  ctx.textAlign = "left"; ctx.font = f(600, 15); ctx.fillText("MOZ ייצור", pad, headH / 2 + 1); ctx.textAlign = "right";
+  let y = headH + 14;
+  days.forEach(d => {
+    const x1 = W - pad, xd = x1 - dayW;
+    ctx.fillStyle = d.off ? "#f2f2f2" : "#ecdee4"; ctx.fillRect(xd, y, dayW, d.h);
+    ctx.strokeStyle = d.off ? "#e2e2e2" : "#d9c3cd"; ctx.lineWidth = 1; ctx.strokeRect(pad + .5, y + .5, W - pad * 2 - 1, d.h - 1);
+    ctx.textAlign = "center"; ctx.fillStyle = d.off ? "#8a8a8a" : "#733b49"; ctx.font = f(700, 19); ctx.fillText(d.name, xd + dayW / 2, y + d.h / 2 - 11);
+    ctx.font = f(500, 15); ctx.fillStyle = d.off ? "#8a8a8a" : "#4d4d4d"; ctx.fillText(d.date, xd + dayW / 2, y + d.h / 2 + 12); ctx.textAlign = "right";
+    const xb = xd - 14; let yy = y + 12;
+    if (d.off) { ctx.fillStyle = "#8a8a8a"; ctx.font = f(400, 16); ctx.fillText("אין עבודה", xb, y + d.h / 2); }
+    ctx.font = f(600, 15); ctx.fillStyle = "#8c5470"; d.who.forEach(l => { ctx.fillText(l, xb, yy + 10); yy += 21; });
+    if (d.who.length && d.rows.length) yy += 8;
+    ctx.font = f(400, 17);
+    d.rows.forEach(r => { ctx.strokeStyle = "#8c5470"; ctx.lineWidth = 1.5; ctx.strokeRect(xb - 15, yy + 4.5, 15, 15); ctx.fillStyle = "#2f2f2f"; r.forEach(l => { ctx.fillText(l, xb - 28, yy + 12); yy += 24; }); yy += 5; });
+    y += d.h + 8;
+  });
+  return cv;
+}
+function copyWeekImg() {
+  const blob = openImg; if (!blob) return toast("התמונה עוד לא מוכנה, נסה שוב.", true);
+  const manual = () => toast("ההעתקה נחסמה. לחיצה ימנית (בטלפון ארוכה) על התמונה ← העתקה.", true);
+  const clip = () => { try { navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(() => toast("התמונה הועתקה ✓ מדביקים בוואטסאפ"), manual); } catch (e) { manual(); } };
+  let file = null; try { file = new File([blob], "moz-week.png", { type: "image/png" }); } catch (e) {}
+  if (file && matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(e => { if (e.name !== "AbortError") clip(); });
+  else clip();
+}
+function printWeek() {
+  const src = $("wkImg").src; close();
+  $("pvBody").innerHTML = `<div class="paper"><img src="${src}" alt="לו״ז שבועי" style="display:block;width:100%"></div>`;
+  $("pvTitle").textContent = "לו״ז שבועי לצוות"; $("printView").hidden = false; $("printView").scrollTop = 0;
 }
 
 const cur = () => D.materials.find(m => m.id === open);
@@ -1909,7 +1960,7 @@ $("scrim").addEventListener("click", e => { if (e.target === $("scrim")) close()
 $("sheet").addEventListener("click", e => {
   const id = e.target.id, t = e.target;
   if (id === "xBtn" || id === "cancelBtn") return close();
-  if (openMsg) { if (id === "wkCopy") copyText(openMsg); return; }
+  if (openMsg) { if (id === "wkCopy") copyWeekImg(); else if (id === "wkText") copyText(openMsg); else if (id === "wkPrint") printWeek(); return; }
   if (openLab) {
     if (id === "labOk") decideLab(true);
     else if (id === "labNo") { if (t.classList.contains("sure")) return decideLab(false); t.classList.add("sure"); t.textContent = "לדחות? לחיצה נוספת"; }
