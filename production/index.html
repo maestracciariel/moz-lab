@@ -154,13 +154,13 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .row.rest .name { font-weight: 600; color: var(--muted); font-size: 15px; }
 .row .price.cnt { font-size: 19px; }
 .row.today { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pl { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.pl { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 5px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
 .pl:first-child { border-top: 0; }
-.pl b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl b { font-weight: 600; overflow-wrap: anywhere; line-height: 1.2; }
 .pl.on b { font-weight: 800; color: var(--accent); }
-.pl input { width: 84px; height: 42px; text-align: center; direction: ltr; font-weight: 800; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.pl input { width: 76px; height: 42px; text-align: center; direction: ltr; font-weight: 800; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
 .pl input:disabled { background: var(--surface-2); -webkit-text-fill-color: var(--ink); opacity: 1; }
-.pl .q { height: 34px; padding: 0 8px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12.5px; color: var(--accent); }
+.pl .q { height: 34px; padding: 0 7px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12.5px; color: var(--accent); }
 .need { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14.5px; }
 .need b { font-weight: 700; text-align: end; }
 /* משימות וצוות בלו"ז */
@@ -1101,7 +1101,7 @@ function planHtml() {
   const recs = D.recipes.filter(r => r.status === "active" || units[r.id]);
   const line = r => `<div class="pl${units[r.id] ? " on" : ""}"><b>${esc(r.name)}${r.status === "active" ? "" : " (" + esc(r.statusLabel) + ")"}</b>
     <input data-pu="${esc(r.id)}" value="${units[r.id] || ""}" inputmode="numeric" placeholder="0" aria-label="יחידות ${esc(r.name)}" ${ro}>
-    ${owner() && isDay ? `<button class="q" data-for="${esc(r.id)}" data-q="2100">2,100</button><button class="q" data-for="${esc(r.id)}" data-q="140">140</button>` : "<span></span><span></span>"}</div>`;
+    ${owner() && isDay ? `<button class="q" data-for="${esc(r.id)}" data-q="4200" title="שני סיבובים גדולים">4,200</button><button class="q" data-for="${esc(r.id)}" data-q="2100">2,100</button><button class="q" data-for="${esc(r.id)}" data-q="140">140</button>` : "<span></span><span></span><span></span>"}</div>`;
   const on = recs.filter(r => units[r.id]), off = recs.filter(r => !units[r.id]);
   return `
   <div class="hd"><div><h3>${isDay ? dayOf(openPlan.date) : "מלאי שייקים"}</h3><small>${isDay ? "שבוע " + wkLabel(wkStart(openPlan.date)) : "ספירת מוצר מוגמר, שבוע " + wkLabel(openPlan.date)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
