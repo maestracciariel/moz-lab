@@ -751,7 +751,7 @@ function collectRec() {                 // רק מה שהשתנה
   const r = curRec(), f = {};
   const name = $("rName").value.trim(); if (name !== r.name) f.name = name;
   if ($("rStatus").value !== r.status) f.status = $("rStatus").value;
-  const w = Number($("rWaste").value.trim().replace(",", ".")) / 100; if (!(Math.abs(w - r.waste) < 1e-9)) f.waste = w;
+  const wt = $("rWaste").value.trim().replace(",", "."), w = wt === "" ? NaN : Number(wt) / 100;   // שדה ריק אינו 0% if (!(Math.abs(w - r.waste) < 1e-9)) f.waste = w;
   const note = $("rNote").value.trim(); if (note !== r.note) f.note = note;
   const a = JSON.stringify(r.lines.map(l => [l.m, +l.p.toFixed(8)])), b = JSON.stringify(E.lines.map(l => [l.m, Number.isNaN(l.p) ? null : +l.p.toFixed(8)]));
   if (a !== b) f.lines = E.lines.map(l => ({ m: l.m, p: l.p, n: l.n }));
@@ -1055,7 +1055,7 @@ function renderPlanMonth(P, today) {
     html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${int(d.total)} יחידות"><span class="dn">${n}</span><span class="du">${int(d.total)}</span>
       ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${pkM.length + (d.work ? d.work.tasks.length : 0) ? `<span class="dr">+ ${pkM.length ? "אריזה" : d.work.tasks.length + " משימות"}</span>` : ""}${act}</button>`;
   }
-  const inM = P.days.filter(d => d.date.slice(0, 7) === pMonth && d.total);
+  const inM = P.days.filter(d => d.date.slice(0, 7) === pMonth && (d.total || d.actual != null));   // כמו בסיכום השבועי: גם יום שיוצר בו בלי תכנון
   $("pCount").textContent = inM.length ? inM.length + " ימי ייצור · " + qty(inM.reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בחודש הזה";
   $("pList").innerHTML = `<div class="cal">${html}</div>`;
   $("pFoot").textContent = "בכל יום: היחידות המתוכננות, השייקים, ו-✓ עם מה שיוצר בפועל. לחיצה על יום פותחת אותו לתכנון.";
@@ -1375,7 +1375,7 @@ function cntLive() {
   if (!openCnt || openCnt.indexOf("mat:") === 0 || !owner()) return;
   const r = cntRead();
   if (openCnt === "new") {
-    const kind = D.ckinds[r.kind] || "", same = kind.indexOf("לפני הייצור") >= 0 || (kind.indexOf("פתיחה") >= 0 && kind.indexOf("אחרי הייצור") < 0);
+    const kind = (D.ckinds[r.kind] || "") + " " + r.note, same = kind.indexOf("לפני הייצור") >= 0 || (kind.indexOf("פתיחה") >= 0 && kind.indexOf("אחרי הייצור") < 0);
     $("cWhen").textContent = r.date ? "המלאי יתעדכן לפי הספירה מ-" + dmy(same ? r.date : addDays(r.date, 1)) + (same ? " (אותו יום)." : " (היום שאחרי הספירה).") : "";
     const again = r.items.filter(it => D.counts.some(c => c.date === r.date && c.material === it.material)).length;
     $("cTot").innerHTML = `<span>חומרים שנספרו</span><b class="num${r.bad ? " bad" : ""}">${r.bad ? "יש שדה שאינו מספר" : r.items.length}</b>` + (again ? `<span>כבר נספרו באותו תאריך, יתעדכנו</span><b class="num">${again}</b>` : "");
