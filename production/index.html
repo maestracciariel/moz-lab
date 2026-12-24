@@ -160,6 +160,10 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .pl.on b { font-weight: 800; color: var(--accent); }
 .pl input { width: 76px; height: 42px; text-align: center; direction: ltr; font-weight: 800; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
 .pl input:disabled { background: var(--surface-2); -webkit-text-fill-color: var(--ink); opacity: 1; }
+.pkc { margin: 0 0 12px; } .pkc h4 { margin: 0 0 4px; }
+.pkr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; text-align: start; border: 0; background: none; padding: 9px 0; border-top: 1px solid var(--line); font: inherit; color: inherit; }
+.pkr b { font-weight: 700; } .pkr .num { font-weight: 800; color: var(--accent-strong); white-space: nowrap; }
+.pkr small { grid-column: 1 / -1; color: var(--muted); font-size: 13.5px; } .pkr small.bad { color: var(--bad, #b3261e); font-weight: 700; }
 .pl .q { height: 34px; padding: 0 7px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12.5px; color: var(--accent); }
 .need { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14.5px; }
 .need b { font-weight: 700; text-align: end; }
@@ -398,6 +402,7 @@ table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; fo
     <div class="tile"><b id="pActual" class="num">–</b><span>יוצרו בפועל</span></div>
     <div class="tile"><b id="pWaste" class="num">–</b><span id="pWasteL">פחת בשבוע</span></div>
   </div>
+  <div id="pPack"></div>
   <div class="seg" id="pSeg" role="group" aria-label="תצוגה"><button data-pv="week" aria-pressed="true">שבוע</button><button data-pv="month" aria-pressed="false">חודש</button><button data-pv="summary" aria-pressed="false">סיכום</button></div>
   <div class="wnav" id="pNav"><button id="pPrev">הקודם</button><div class="wl" id="pLabel"></div><button id="pNext">הבא</button></div>
   <button class="wmsg" id="pMsg" hidden>העתק לו״ז שבועי לוואטסאפ</button>
@@ -426,6 +431,7 @@ table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; fo
     <button class="tile warn" id="sShortBtn" aria-pressed="false"><b id="sShort" class="num">–</b><span>חומרים שיחסרו בתכנון</span></button>
     <div class="tile"><b id="sNext" class="num">–</b><span>החוסר הקרוב</span></div>
   </div>
+  <div id="sPack"></div>
   <div class="seg" id="sSeg" role="group" aria-label="תצוגה"><button data-sv="stock" aria-pressed="true">מלאי</button><button data-sv="short" aria-pressed="false">חוסרים</button></div>
   <div class="tools"><input id="sq" type="search" placeholder="חיפוש חומר גלם" aria-label="חיפוש חומר גלם" autocomplete="off"></div>
   <div class="chips" id="sChips" role="group" aria-label="סינון"></div>
@@ -593,6 +599,12 @@ function sheetHtml(m) {
     </details>
     <datalist id="packs">${D.packs.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
     <datalist id="units">${D.unitTypes.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+  </div>
+  <div class="card">
+    <h4>אריזת מוצר (קרטון, גליל)</h4>
+    <div class="why" style="margin-bottom:8px">רק לפריט שאורזים בו את המוצר. המערכת מורידה אותו לפי תכנון הייצור, ומראה במלאי ובתכנון מתי ייגמר.</div>
+    <label class="f"><span>אורזים בו את</span><select id="fUsesFor" ${ro}><option value="">לא אריזת מוצר</option>${[["all", "כל הטעמים"], ["rest", "כל טעם שאין לו אריזה משלו"]].concat(D.recipes.filter(r => r.status === "active" || m.uses && m.uses.for === r.id).map(r => [r.id, r.name])).map(o => `<option value="${esc(o[0])}"${m.uses && m.uses.for === o[0] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>
+    ${field("fUsesPer", "אחד מספיק לכמה יחידות מוצר", m.uses ? m.uses.per : "", "n", 'inputmode="decimal" ' + ro)}
   </div>
   ${m.at ? `<div class="foot">עודכן ${esc(m.at)}${m.by ? " · " + esc(m.by) : ""}</div>` : ""}
   ${owner() ? '<div class="btns"><button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="saveBtn" disabled>שמור</button></div>' : ""}`;
@@ -987,6 +999,7 @@ const dayHas = d => !!d && (d.total > 0 || d.actual != null || !!d.note || !!d.w
 const sameOf = d => { const o = {}, x = d && d.work && d.work.same || {}; Object.keys(x).forEach(id => { const n = Math.min(x[id], d.units[id] || 0); if (n > 0) o[id] = n; }); return o; };
 const nextWork = s => { let n = addDays(s, 1); while (new Date(dms(n)).getUTCDay() >= 5) n = addDays(n, 1); return n; };
 function renderPlan() {
+  renderPacking();
   const P = D.plan, today = todayStr();
   if (!pWeek) pWeek = wkStart(today);
   document.querySelectorAll("[data-pv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pv === pView));
@@ -1400,7 +1413,27 @@ function removeCnt() {
 /* ---------- דף 6: מלאי וחוסרים (הגיליונות "צריכת חומר גלם" ו"התראת חוסרים") ----------
    הכול כאן מחושב בשרת (runEngine) מהספירות, מהאספקות, מתכנון הייצור ומהמתכונים. אין מה להזין בדף הזה. */
 let sView = "stock", sFilter = "have";
+/* אריזת מוצר (קרטונים, גלילי אריזה): כמה יש, ומתי ייגמר לפי תכנון הייצור. החישוב בשרת (packView). מוצג במלאי ובתכנון הייצור. */
+function packingHtml() {
+  const P = D.packing || [], today = D.stock.today;
+  if (!P.length) return "";
+  const rows = P.map(p => {
+    let st, bad = false;
+    if (!p.counted) { st = "עוד לא נספר, ולכן אין מעקב. סופרים פעם אחת בלשונית ספירות."; bad = true; }
+    else if (p.now < 0.0001 && !p.out) { st = "לפי החישוב המלאי נגמר. אם יש במחסן, סופרים מחדש או רושמים את האספקה שהגיעה."; bad = true; }
+    else if (p.out) { const n = Math.round((dms(p.out.date) - dms(today)) / 86400000); bad = true;
+      st = (n <= 0 ? "לא מספיק לייצור של היום" : "ייגמר בייצור של " + dmy(p.out.date) + ", בעוד " + n + (n === 1 ? " יום" : " ימים")) + ". חסר " + qty(p.out.short) + " " + p.unit; }
+    else if (p.until) { const w = p.weekly > 0 ? p.left / p.weekly : null;
+      st = "מספיק לכל התכנון, עד " + dmy(p.until) + ". אחריו יישאר ל-" + int(p.left * p.per) + " יח׳ מוצר" + (w != null ? ", כ-" + (w < 1 ? "פחות משבוע" : Math.floor(w) + " שבועות") + " בקצב של התכנון" : ""); }
+    else st = "אין לו שימוש בתכנון הקיים. מספיק ל-" + int(p.now * p.per) + " יח׳ מוצר";
+    return `<button class="pkr" data-pk="${esc(p.name)}"><b>${esc(p.name)}</b><span class="num">${p.now == null ? "–" : qty(p.now) + " " + esc(p.unit)}</span>
+      <small class="${bad ? "bad" : ""}">${esc(st)}</small><small>${esc(p.forName)} · אחד ל-${int(p.per)} יח׳ מוצר${p.counted ? " · נספר ב-" + dmy(p.counted.date) : ""}</small></button>`;
+  }).join("");
+  return `<div class="card pkc"><h4>אריזה: קרטונים וגלילים</h4>${rows}</div>`;
+}
+function renderPacking() { const h = packingHtml(); ["sPack", "pPack"].forEach(id => { $(id).innerHTML = h; }); }
 function renderStock() {
+  renderPacking();
   const S = D.stock, today = S.today, q = $("sq").value.trim();
   const rows = S.rows, will = rows.filter(r => r.firstShort), future = S.shortages.filter(x => x.date >= today);
   /* שווי המלאי: מלאי היום כפול המחיר הפעיל של כל חומר */
@@ -1795,6 +1828,8 @@ function collect(m) {                       // רק מה שהשתנה
   put("unitSize", numVal("fUnitSize"), m.unitSize); put("unitType", $("fUnitType").value.trim(), m.unitType);
   put("unitNote", $("fUnitNote").value.trim(), m.unitNote); put("note", $("fNote").value.trim(), m.note);
   if ($("fActive").checked !== m.active) f.active = $("fActive").checked;
+  const uf = $("fUsesFor").value, up = numVal("fUsesPer"), was = m.uses ? m.uses.for + "|" + m.uses.per : "", now = uf && up > 0 ? uf + "|" + up : "";
+  if (now !== was) f.uses = now ? { per: up, for: uf } : null;
   return f;
 }
 function show(id) {
@@ -1928,6 +1963,7 @@ $("wBody").addEventListener("change", e => {
     loadDaily();
   }
 });
+["sPack", "pPack"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest("[data-pk]"), m = b && D.materials.find(x => x.name === b.dataset.pk); if (m) show(m.id); }));
 $("pvPrint").addEventListener("click", () => window.print());
 $("pvClose").addEventListener("click", closePrint);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("printView").hidden) closePrint(); });
