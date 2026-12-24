@@ -428,7 +428,7 @@ table.cmp tr.new td:first-child::after { content: " חדש"; font-size: 11px; fo
 <main id="pStock" hidden>
   <div class="tiles">
     <div class="tile"><b id="sValue" class="num">–</b><span>שווי המלאי, לפני מע״מ</span></div>
-    <button class="tile warn" id="sShortBtn" aria-pressed="false"><b id="sShort" class="num">–</b><span>חומרים שיחסרו בתכנון</span></button>
+    <button class="tile warn" id="sShortBtn" aria-pressed="false"><b id="sShort" class="num">–</b><span>חומרים ואריזה שיחסרו בתכנון</span></button>
     <div class="tile"><b id="sNext" class="num">–</b><span>החוסר הקרוב</span></div>
   </div>
   <div id="sPack"></div>
@@ -1438,17 +1438,24 @@ function renderStock() {
   const rows = S.rows, will = rows.filter(r => r.firstShort), future = S.shortages.filter(x => x.date >= today);
   /* שווי המלאי: מלאי היום כפול המחיר הפעיל של כל חומר */
   const worth = r => { const pr = priceOf(r.name); return pr == null ? 0 : r.now * pr; };
-  $("sValue").textContent = ils(rows.reduce((a, r) => a + worth(r), 0)); $("sShort").textContent = will.length;
-  $("sNext").textContent = future.length ? dmy(future[0].date) : "אין";
+  /* אריזת מוצר שלא תספיק (אריאל, 24/12): נספרת במונה ומופיעה ברשימת החוסרים, כשורה נפרדת. שווי המלאי לא כולל אותה. */
+  const pkShort = (D.packing || []).filter(p => p.out).map(p => ({ pk: true, date: p.out.date, material: p.name, short: p.out.short, unit: p.unit, forName: p.forName }));
+  const nextDates = pkShort.map(x => x.date).concat(future.length ? [future[0].date] : []).sort();
+  $("sValue").textContent = ils(rows.reduce((a, r) => a + worth(r), 0)); $("sShort").textContent = will.length + pkShort.length;
+  $("sNext").textContent = nextDates.length ? dmy(nextDates[0]) : "אין";
   $("sShortBtn").setAttribute("aria-pressed", sView === "short");
   document.querySelectorAll("[data-sv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sv === sView));
   if (sView === "short") {
     $("sChips").innerHTML = `<button data-sf="future" aria-pressed="${sFilter !== "all"}">מהיום והלאה</button><button data-sf="all" aria-pressed="${sFilter === "all"}">כולל העבר</button>`;
-    const list = (sFilter === "all" ? S.shortages.slice().reverse() : future).filter(x => !q || x.material.indexOf(q) >= 0);
+    const withPk = a => a.concat(pkShort).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.pk ? 1 : 0) - (b.pk ? 1 : 0));
+    const list = (sFilter === "all" ? withPk(S.shortages).reverse() : withPk(future)).filter(x => !q || x.material.indexOf(q) >= 0);
     $("sCount").textContent = list.length ? list.length + " חוסרים" + (sFilter === "all" ? ", מהחדש לישן" : " לפי תכנון הייצור") : "";
     let last = "";
     $("sList").innerHTML = list.length ? list.map(x => {
       const head = x.date !== last ? `<div class="dhead">${dayOf(x.date)}${x.date === today ? " · היום" : ""}</div>` : ""; last = x.date;
+      if (x.pk) return head + `<button class="row" data-pk="${esc(x.material)}"><div class="name">${esc(x.material)}<span class="badge warn">אריזה</span></div>
+        <div class="price gap less"><span class="num">${qty(x.short)}</span><small>${esc(x.unit)} חסרים</small></div>
+        <div class="sub">נגמר בייצור של היום הזה · ${esc(x.forName)}</div></button>`;
       return head + `<button class="row" data-smat="${esc(x.material)}"><div class="name">${esc(x.material)}</div>
         <div class="price gap less"><span class="num">${kgs(x.short)}</span><small>ק״ג חסרים</small></div>
         <div class="sub">צריך ${kgs(x.planned)} ק״ג · יש ${kgs(x.open + x.deliv)} ק״ג</div></button>`;
@@ -1571,7 +1578,8 @@ function renderOrders() {
   if (!O) return;
   applyPacks();
   const buy = O.rows.filter(r => r.qty > 0), covered = O.rows.filter(r => r.qty === 0 && r.need > 0), groups = orderGroups();
-  $("oCost").textContent = ils(O.total); $("oItems").textContent = buy.length; $("oSup").textContent = groups.filter(g => g.supplier !== NO_SUP).length;
+  const pk = O.packing || [], pkBuy = pk.filter(r => r.qty > 0), pkRest = pk.filter(r => r.qty === 0 && (r.need > 0 || !r.counted));
+  $("oCost").textContent = ils(O.total + pkBuy.reduce((a, r) => a + r.cost, 0)); $("oItems").textContent = buy.length + pkBuy.length; $("oSup").textContent = groups.filter(g => g.supplier !== NO_SUP).length;
   $("oChips").innerHTML = ORANGES.map(x => `<button data-oq="${x[0]}" aria-pressed="${oQuick === x[0]}">${x[1]}</button>`).join("") +
     (covered.length ? `<button data-oall="1" aria-pressed="${oAll}">הצג גם את מה שמספיק (${covered.length})</button>` : "");
   const days = Math.round((dms(O.to) - dms(O.from)) / 86400000) + 1;
@@ -1593,12 +1601,20 @@ function renderOrders() {
   let html = groups.map(g => `<div class="shead">${esc(g.supplier)}<span>${nMat(g.rows.length)} · ${ils(g.cost)}</span></div>` + g.rows.map(r => row(r) + chooser(r)).join("")).join("");
   if (!buy.length) html = `<div class="empty">${O.rows.some(r => r.need > 0) ? "יש מספיק מלאי לכל הייצור שמתוכנן בטווח הזה." : "אין ייצור מתוכנן בטווח הזה, ולכן אין מה להזמין."}</div>`;
   if (oAll && covered.length) html += `<div class="shead">יש מספיק במלאי<span>${nMat(covered.length)}</span></div>` + covered.map(row).join("");
-  $("oList").innerHTML = html; $("oCopy").hidden = !buy.length;
+  /* אריזת מוצר (קרטונים, גלילים): חלק נפרד בסוף הרשימה. יחידות שלמות, לא ק״ג. */
+  const pkRow = r => `<button class="row wrap" data-pk="${esc(r.material)}"><div class="name">${esc(r.material)}</div>
+    <div class="price kg"><span class="num">${r.qty > 0 ? (r.cost ? ils(r.cost) : int(r.qty) + " " + esc(r.unit)) : r.counted ? "מספיק" : "לא נספר"}</span><small>${r.qty > 0 ? (r.cost ? int(r.qty) + " " + esc(r.unit) : "בלי מחיר במחירון") : r.counted ? "אין צורך להזמין" : "אין ממה לחשב"}</small></div>
+    <div class="sub">צריך ${qty(r.need)}${r.counted ? " · יש " + qty(r.open) : " · סופרים פעם אחת בלשונית ספירות"}${r.moves ? " · נרשם בטווח " + qty(r.moves) : ""}</div></button>`;
+  if (pkBuy.length) html += `<div class="shead">אריזה: קרטונים וגלילים<span>${pkBuy.length === 1 ? "פריט אחד" : pkBuy.length + " פריטים"} · ${ils(pkBuy.reduce((a, r) => a + r.cost, 0))}</span></div>` + pkBuy.map(pkRow).join("");
+  if ((oAll || !pkBuy.length) && pkRest.length) html += `<div class="shead">אריזה: מספיק לטווח הזה<span>${pkRest.length === 1 ? "פריט אחד" : pkRest.length + " פריטים"}</span></div>` + pkRest.map(pkRow).join("");
+  $("oList").innerHTML = html; $("oCopy").hidden = !buy.length && !pkBuy.length;
   $("oFoot").textContent = "כמות להזמנה = הצריכה בטווח פחות המלאי בפתיחת היום הראשון ופחות אספקות שכבר נרשמו בטווח, מעוגל למעלה לאריזה שלמה. הספק שמוצג הוא האחרון שסיפק את החומר, ואפשר להחליף אותו בכל שורה. העלות מחושבת לפי המחיר הפעיל במחירון.";
 }
 function ordersText() {
   const lines = ["הזמנות חומרי גלם, " + dmy(O.from) + " עד " + dmy(O.to)];
   orderGroups().forEach(g => { lines.push("", g.supplier + ":"); g.rows.forEach(r => lines.push("- " + r.material + ": " + packText(r) + (r.wholePacks ? ", סה״כ " + kgs(r.qty) + " ק״ג" : ""))); });
+  const pkBuy = (O.packing || []).filter(r => r.qty > 0);
+  if (pkBuy.length) { lines.push("", "אריזה:"); pkBuy.forEach(r => lines.push("- " + r.material + ": " + int(r.qty) + " " + r.unit)); }
   return lines.join("\n");
 }
 function copyOrders() {
@@ -1963,7 +1979,7 @@ $("wBody").addEventListener("change", e => {
     loadDaily();
   }
 });
-["sPack", "pPack"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest("[data-pk]"), m = b && D.materials.find(x => x.name === b.dataset.pk); if (m) show(m.id); }));
+["sPack", "pPack", "sList", "oList"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest("[data-pk]"), m = b && D.materials.find(x => x.name === b.dataset.pk); if (m) show(m.id); }));
 $("pvPrint").addEventListener("click", () => window.print());
 $("pvClose").addEventListener("click", closePrint);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("printView").hidden) closePrint(); });
