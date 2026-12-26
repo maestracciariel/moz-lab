@@ -1010,7 +1010,7 @@ function renderPlan() {
   $("pPlanned").textContent = w ? int(w.planned) : "0"; $("pActual").textContent = w && w.actual ? int(w.actual) : "–";
   /* הפחת: רק מימים שכבר הוזן בהם "בפועל", כדי שימים עתידיים לא ייראו כפחת */
   $("pWaste").textContent = w && w.waste != null ? pct1(w.waste) : "–";
-  $("pNav").hidden = pView === "summary"; $("pMsg").hidden = pView !== "week";
+  $("pNav").hidden = pView === "summary"; $("pMsg").hidden = pView === "summary"; $("pMsg").textContent = msgLabel();
   if (pView === "summary") return renderPlanSummary(P);
   if (isMonth) return renderPlanMonth(P, today);
   $("pLabel").innerHTML = wkLabel(pWeek) + (pWeek === wkStart(today) ? "<small>השבוע</small>" : "<small>לחיצה חוזרת להשבוע</small>");
@@ -1767,20 +1767,22 @@ function copyText(text) {
 
 /* הלו"ז השבועי כהודעה לקבוצת הצוות. הטקסט נבנה בשרת (weekMessage), מהמצב השמור. רק אריאל שולח: המערכת מעתיקה ולא שולחת. */
 let openMsg = null;
+const msgLabel = () => pView === "month" ? "העתק לו״ז חודשי לוואטסאפ" : "העתק לו״ז שבועי לוואטסאפ";
+let msgTitle = "לו״ז שבועי לצוות";
 function showWeekMsg() {
-  const b = $("pMsg"), wk = pWeek;
+  const b = $("pMsg"), wk = pWeek, mo = pView === "month" ? pMonth : "";           // בתצוגת חודש: כל ימי העבודה של החודש
   b.disabled = true; b.textContent = "מכין את ההודעה…";
-  Backend.call("weekMessage", { week: wk }).then(r => {
+  Backend.call("weekMessage", mo ? { month: mo } : { week: wk }).then(r => {
     const text = r.week.text;
-    if (!text) return toast("אין מה לשלוח: בשבוע הזה אין ייצור, משימות או שיבוץ.", true);
-    close(); openMsg = text;
-    $("sheet").innerHTML = `<div class="hd"><div><h3>לו״ז שבועי לצוות</h3><small>שבוע ${wkLabel(wk)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
-      <div class="card" style="padding:6px"><img id="wkImg" alt="לו״ז שבועי" style="display:block;width:100%;border-radius:8px"></div>
+    if (!text) return toast("אין מה לשלוח: ב" + (mo ? "חודש" : "שבוע") + " הזה אין ייצור, משימות או שיבוץ.", true);
+    close(); openMsg = text; msgTitle = mo ? "לו״ז חודשי לצוות" : "לו״ז שבועי לצוות";
+    $("sheet").innerHTML = `<div class="hd"><div><h3>${msgTitle}</h3><small>${mo ? MONTHS[+mo.slice(5, 7) - 1] + " " + mo.slice(0, 4) : "שבוע " + wkLabel(wk)}</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+      <div class="card" style="padding:6px"><img id="wkImg" alt="${msgTitle}" style="display:block;width:100%;border-radius:8px"></div>
       <div class="why" style="margin:8px 4px 0">״העתק תמונה״ מעתיק את הלו״ז כמו שהוא נראה כאן, ואתה מדביק בקבוצת הוואטסאפ. בטלפון נפתח חלון שיתוף. אם ההעתקה לא עובדת: לחיצה ימנית (בטלפון לחיצה ארוכה) על התמונה ← העתקה. המערכת לא שולחת בעצמה.</div>
       <div class="btns" style="flex-wrap:wrap"><button class="btn" id="cancelBtn">סגור</button><button class="btn" id="wkText">העתק טקסט</button><button class="btn" id="wkPrint">הדפס</button><button class="btn primary" id="wkCopy" style="flex-basis:100%">העתק תמונה</button></div>`;
     const cv = weekCanvas(text); $("wkImg").src = cv.toDataURL("image/png"); openImg = null; cv.toBlob(b => openImg = b, "image/png");
     $("scrim").hidden = false; $("sheet").scrollTop = 0;
-  }).catch(e => toast(e.message, true)).then(() => { b.disabled = false; b.textContent = "העתק לו״ז שבועי לוואטסאפ"; });
+  }).catch(e => toast(e.message, true)).then(() => { b.disabled = false; b.textContent = msgLabel(); });
 }
 
 /* הלו"ז השבועי כתמונה: וואטסאפ מקבל טקסט בלי עיצוב, ותמונה נשארת כמו שהיא. מצוירת מאותו טקסט של השרת, כך שאין שני מקורות. */
@@ -1829,8 +1831,8 @@ function copyWeekImg() {
 }
 function printWeek() {
   const src = $("wkImg").src; close();
-  $("pvBody").innerHTML = `<div class="paper"><img src="${src}" alt="לו״ז שבועי" style="display:block;width:100%"></div>`;
-  $("pvTitle").textContent = "לו״ז שבועי לצוות"; $("printView").hidden = false; $("printView").scrollTop = 0;
+  $("pvBody").innerHTML = `<div class="paper"><img src="${src}" alt="${msgTitle}" style="display:block;width:100%"></div>`;
+  $("pvTitle").textContent = msgTitle; $("printView").hidden = false; $("printView").scrollTop = 0;
 }
 
 const cur = () => D.materials.find(m => m.id === open);
