@@ -170,6 +170,10 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 /* משימות וצוות בלו"ז */
 .row .sub.tsk { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .row .sub.tsk span { background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+.row .sub.tsk.dev span { background: transparent; border: 1.5px dashed var(--accent); color: var(--accent-strong); }
+.row .sub.tsk.dev span.dn1 { opacity: .6; }
+.cal .dr.dv { color: var(--accent-strong); font-weight: 700; }
+.devln { padding: 7px 0; border-bottom: 1px solid var(--line); } .devln:last-of-type { border-bottom: 0; } .devln small { display: block; color: var(--muted, #777); margin-top: 2px; } .devln .ok { color: var(--accent-strong); font-weight: 700; }
 .row .sub.late { color: var(--warn-ink); }
 .wmsg { width: 100%; height: 46px; margin-top: 10px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 700; font-size: 15px; }
 .wwho { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1007,6 +1011,9 @@ const whoLine = w => { if (!w || !w.who.length) return ""; const keys = [], by =
 const dayHas = d => !!d && (d.total > 0 || d.actual != null || !!d.note || !!d.work);
 const sameOf = d => { const o = {}, x = d && d.work && d.work.same || {}; Object.keys(x).forEach(id => { const n = Math.min(x[id], d.units[id] || 0); if (n > 0) o[id] = n; }); return o; };
 const nextWork = s => { let n = addDays(s, 1); while (new Date(dms(n)).getUTCDay() >= 5) n = addDays(n, 1); return n; };
+/* הלו"ז של פיתוח הטעמים (אריאל, 27/12): מגיע מהשרת כהעתק לקריאה בלבד (D.dev), ומוצג בתוך תכנון הייצור. עורכים אותו בדשבורד פיתוח הטעמים. */
+const devOf = date => ((D.dev && D.dev.items) || []).filter(x => x.date === date);
+const devLine = x => x.flavor + " · " + x.kind + (x.done ? " ✓" : "");
 function renderPlan() {
   renderPacking();
   const P = D.plan, today = todayStr();
@@ -1030,17 +1037,19 @@ function renderPlan() {
   for (let i = 0; i < 7; i++) {
     const date = addDays(pWeek, i), d = byDate[date], isT = date === today, wk = d && d.work, pk = (P.packs || {})[date] || [], sm = sameOf(d);
     const chips = Object.keys(sm).map(id => "אריזה באותו יום: " + recName(id) + " " + int(sm[id])).concat(pk.map(x => "אריזה: " + recName(x.id) + " " + int(x.units)), wk ? wk.tasks.map(taskLine) : []);
-    const prod = !!d && (d.total > 0 || d.actual != null || !!d.note);
+    const prod = !!d && (d.total > 0 || d.actual != null || !!d.note), dv = devOf(date);
+    const devHtml = dv.length ? `<div class="sub tsk dev">${dv.map(x => `<span${x.done ? ' class="dn1"' : ""}>פיתוח: ${esc(devLine(x))}</span>`).join("")}</div>` : "";
+    if (!prod && !chips.length && !(wk && wk.who.length) && dv.length) { html += `<button class="row${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? '<span class="badge">היום</span>' : ""}</div>${devHtml}</button>`; continue; }
     if (!prod && !chips.length && !(wk && wk.who.length)) { html += `<button class="row rest${isT ? " today" : ""}" data-day="${date}"><div class="name">${dayOf(date)}${isT ? " · היום" : ""}</div><div class="sub">אין ייצור ואין משימות</div></button>`; continue; }
     const extra = (chips.length ? `<div class="sub tsk">${chips.map(c => "<span>" + esc(c) + "</span>").join("")}</div>` : "")
-      + (wk && wk.who.length ? `<div class="sub">צוות: ${esc(whoLine(wk))}</div>` : date >= today ? '<div class="sub late">לא שובץ עובד</div>' : "");
+      + (wk && wk.who.length ? `<div class="sub">צוות: ${esc(whoLine(wk))}</div>` : date >= today ? '<div class="sub late">לא שובץ עובד</div>' : "") + devHtml;
     const head = `<div class="name">${dayOf(date)}${isT ? '<span class="badge">היום</span>' : ""}${prod && d.total && d.actual == null && date < today ? '<span class="badge warn">חסר בפועל</span>' : ""}</div>`;
     html += `<button class="row${isT ? " today" : ""}" data-day="${date}">${head}${prod ? `<div class="price cnt"><span class="num">${int(d.total)}</span><small>יח׳ מתוכננות</small></div>
       <div class="sub">${esc(unitsText(d.units) || "בלי יחידות")}${d.actual != null ? " · בפועל " + int(d.actual) + " · פחת " + pct1(d.waste || 0) : ""}${d.note ? " · " + esc(d.note) : ""}</div>` : ""}${extra}</button>`;
   }
   $("pCount").textContent = w ? w.days + " ימי ייצור · " + qty(P.days.filter(d => d.week === pWeek).reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בשבוע הזה";
   $("pList").innerHTML = html;
-  $("pFoot").textContent = "לחיצה על יום פותחת אותו: ייצור, משימות אחרות, מי עובד, ומה שיוצר בפועל. הפחת מחושב על המוצר המוגמר: מתוכנן פחות בפועל.";
+  $("pFoot").textContent = "לחיצה על יום פותחת אותו: ייצור, משימות אחרות, מי עובד, ומה שיוצר בפועל. שורה במסגרת מקווקות היא מהלו״ז של פיתוח הטעמים. הפחת מחושב על המוצר המוגמר: מתוכנן פחות בפועל.";
 }
 /* יומן חודשי: שבוע בכל שורה, מיום ראשון עד שבת. לחיצה על יום פותחת אותו. */
 let pMonth = "";
@@ -1053,16 +1062,17 @@ function renderPlanMonth(P, today) {
   for (let i = 0; i < lead; i++) html += '<div class="pad"></div>';
   for (let n = 1; n <= days; n++) {
     const date = pMonth + "-" + (n < 10 ? "0" : "") + n, d = byDate[date], isT = date === today;
-    const pkM = (P.packs || {})[date] || [];
-    if ((!d || !d.total) && (pkM.length || (d && d.work && d.work.tasks.length))) {          // יום בלי ייצור שיש בו אריזה או משימות
+    const pkM = (P.packs || {})[date] || [], dvM = devOf(date);
+    if ((!d || !d.total) && (pkM.length || dvM.length || (d && d.work && d.work.tasks.length))) {          // יום בלי ייצור שיש בו אריזה, משימות או פיתוח טעמים
       const tn = (pkM.length ? ["אריזה"] : []).concat(d && d.work ? d.work.tasks.map(t => t.k === "other" ? t.d : (D.taskKinds || {})[t.k]) : []).filter((v, i, a) => a.indexOf(v) === i);
-      html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${tn.length} משימות"><span class="dn">${n}</span>${tn.slice(0, 3).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${tn.length > 3 ? `<span class="dr">ועוד ${tn.length - 3}</span>` : ""}</button>`; continue;
+      const dn = dvM.map(x => x.flavor).filter((v, i, a) => a.indexOf(v) === i), room = Math.max(1, 3 - dn.length);   // בטלפון התא צר: שם הטעם בלבד, בצבע של פיתוח
+      html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${tn.length} משימות${dn.length ? ", פיתוח טעמים: " + esc(dn.join(", ")) : ""}"><span class="dn">${n}</span>${(dn.length ? tn.slice(0, room) : tn.slice(0, 3)).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${!dn.length && tn.length > 3 ? `<span class="dr">ועוד ${tn.length - 3}</span>` : ""}${dn.slice(0, 2).map(x => `<span class="dr dv">${esc(x)}</span>`).join("")}</button>`; continue;
     }
     if (!d || !d.total) { html += `<button class="none${isT ? " today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, אין ייצור"><span class="dn">${n}</span></button>`; continue; }
     const names = Object.keys(d.units).sort((a, b) => d.units[b] - d.units[a]).map(recName);
     const act = d.actual != null ? `<span class="da" title="יוצר בפועל">✓ ${int(d.actual)}</span>` : date < today ? '<span class="da bad">חסר ✓</span>' : "";
     html += `<button class="${isT ? "today" : ""}" data-day="${date}" aria-label="${dayOf(date)}, ${int(d.total)} יחידות"><span class="dn">${n}</span><span class="du">${int(d.total)}</span>
-      ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${pkM.length + (d.work ? d.work.tasks.length : 0) ? `<span class="dr">+ ${pkM.length ? "אריזה" : d.work.tasks.length + " משימות"}</span>` : ""}${act}</button>`;
+      ${names.slice(0, 2).map(x => `<span class="dr">${esc(x)}</span>`).join("")}${names.length > 2 ? `<span class="dr">ועוד ${names.length - 2}</span>` : ""}${pkM.length + (d.work ? d.work.tasks.length : 0) ? `<span class="dr">+ ${pkM.length ? "אריזה" : d.work.tasks.length + " משימות"}</span>` : ""}${dvM.length ? '<span class="dr dv">+ פיתוח</span>' : ""}${act}</button>`;
   }
   const inM = P.days.filter(d => d.date.slice(0, 7) === pMonth && (d.total || d.actual != null));   // כמו בסיכום השבועי: גם יום שיוצר בו בלי תכנון
   $("pCount").textContent = inM.length ? inM.length + " ימי ייצור · " + qty(inM.reduce((a, d) => a + d.kg, 0)) + " ק״ג מוצר" : "אין ייצור מתוכנן בחודש הזה";
@@ -1135,6 +1145,8 @@ function planHtml() {
     <div class="tot" id="pTot"></div>
   </div>
   ${isDay ? `<div class="card"><h4>צוות ומשימות נוספות</h4><div id="pWork">${workHtml()}</div></div>` : ""}
+  ${isDay && devOf(openPlan.date).length ? `<div class="card"><h4>פיתוח טעמים ביום הזה</h4>${devOf(openPlan.date).map(x => `<div class="devln"><b>${esc(x.flavor)}</b> · ${esc(x.kind)}${x.done ? ' · <span class="ok">בוצע ✓</span>' : ""}${x.note ? `<small>${esc(x.note)}</small>` : ""}</div>`).join("")}
+    <div class="why" style="margin-top:6px">מהלו״ז של דשבורד פיתוח הטעמים${D.dev.at ? ", עודכן " + esc(D.dev.at) : ""}. עורכים אותו שם.</div></div>` : ""}
   ${isDay ? `<div class="card"><h4>מה יוצר בפועל</h4>
     ${field("pActualIn", "יחידות שיצאו בפועל", row && row.actual != null ? row.actual : "", "n", 'inputmode="numeric" placeholder="ממלאים אחרי הייצור" ' + ro)}
     <div class="why" id="pGap"></div>
