@@ -529,15 +529,24 @@ function match(m) {
   if (filter === "warn") return m.attention;
   return m.kind === filter;
 }
+/* סדר אחד לכל הרשימות (אריאל, 27/12): מקפיא, מזווה, אריזה, ובסוף מוצרי סחר ומה שלא סופרים. המקום והסדר מגיעים מהשרת (place, rank).
+   שרת ישן שלא שולח אותם: הכול נשאר בקבוצה אחת, לפי הא״ב. */
+const PLACES = { freezer: "מקפיא", pantry: "מזווה", pack: "אריזה", shake: "שיווק הלאה", other: "לא נספר" };
+const rankOf = m => m.rank == null ? 5900 : m.rank;
+const byPlace = (a, b) => rankOf(a) - rankOf(b) || a.name.localeCompare(b.name, "he");
+function withPlace(rows, html) {
+  let last = null;
+  return rows.map(r => { const p = PLACES[r.place] || ""; const head = p && p !== last ? `<div class="dhead">${p}</div>` : ""; last = p; return head + html(r); }).join("");
+}
 function render() {
   const all = D.materials, warn = all.filter(m => m.attention).length;
   $("tAll").textContent = all.length; $("tWarn").textContent = warn; $("tLast").textContent = dmy(D.lastDelivery) || "–";
   $("tWarnBtn").setAttribute("aria-pressed", filter === "warn");
   $("chips").innerHTML = FILTERS.filter(f => f[0] === "all" || f[0] === "warn" || all.some(m => m.kind === f[0]))
     .map(f => `<button data-f="${f[0]}" aria-pressed="${filter === f[0]}">${f[1]}${f[0] === "warn" && warn ? " (" + warn + ")" : ""}</button>`).join("");
-  const rows = all.filter(match).sort((a, b) => (b.attention - a.attention) || a.name.localeCompare(b.name, "he"));
+  const rows = all.filter(match).sort(byPlace);
   $("count").textContent = rows.length === all.length ? "" : rows.length + " מתוך " + all.length;
-  $("list").innerHTML = rows.length ? rows.map(rowHtml).join("") : '<div class="empty">לא נמצא חומר שמתאים לחיפוש.</div>';
+  $("list").innerHTML = rows.length ? withPlace(rows, rowHtml) : '<div class="empty">לא נמצא חומר שמתאים לחיפוש.</div>';
   $("foot").textContent = "המחיר הפעיל מתעדכן מהאספקות, והמלאי מחושב מהספירות, מהאספקות ומתכנון הייצור.";
 }
 function rowHtml(m) {
@@ -1466,15 +1475,15 @@ function renderStock() {
   if (sFilter !== "have" && sFilter !== "allmat") sFilter = "have";
   $("sChips").innerHTML = `<button data-sf="have" aria-pressed="${sFilter === "have"}">במלאי או בשימוש</button><button data-sf="allmat" aria-pressed="${sFilter === "allmat"}">כל החומרים</button>`;
   const list = rows.filter(r => (!q || r.name.indexOf(q) >= 0) && (sFilter === "allmat" || q || r.now > 0.0001 || r.need30 > 0 || r.firstShort))
-    .sort((a, b) => (a.firstShort ? a.firstShort.date : "9") < (b.firstShort ? b.firstShort.date : "9") ? -1 : (a.firstShort ? a.firstShort.date : "9") > (b.firstShort ? b.firstShort.date : "9") ? 1 : a.name.localeCompare(b.name, "he"));
+    .sort(byPlace);
   $("sCount").textContent = list.length + " חומרים · מלאי פתיחה של היום, " + dmy(today) + " · כמות ושווי";
-  $("sList").innerHTML = list.length ? list.map(r => {
+  $("sList").innerHTML = list.length ? withPlace(list, r => {
     const badge = r.firstShort ? `<span class="badge warn">${r.firstShort.date === today ? "חסר היום" : "יחסר ב-" + dmy(r.firstShort.date)}</span>` : "";
     const sub = r.firstShort ? "חסרים " + kgs(r.firstShort.short) + " ק״ג לייצור של " + dmy(r.firstShort.date)
       : r.need30 > 0 ? "צריכה ב-30 יום: " + kgs(r.need30) + " ק״ג · מספיק לתכנון" : "אין שימוש בתכנון הקרוב";
     return `<button class="row" data-smat="${esc(r.name)}"><div class="name">${esc(r.name)}${badge}</div>
       <div class="price kg${r.now > 0.0001 ? "" : " zero"}"><span class="num">${kgs(r.now)}</span><small>ק״ג${worth(r) >= 1 ? " · " + ils(worth(r)) : ""}</small></div><div class="sub">${esc(sub)}${r.inToday ? " · התקבלו היום " + kgs(r.inToday) : ""}</div></button>`;
-  }).join("") : '<div class="empty">לא נמצא חומר מתאים.</div>';
+  }) : '<div class="empty">לא נמצא חומר מתאים.</div>';
   $("sFoot").textContent = "המלאי מחושב מהספירה האחרונה, מהאספקות שנרשמו ומתכנון הייצור. לחיצה על חומר מציגה אותו יום אחרי יום.";
 }
 function showStock(name) {
