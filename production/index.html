@@ -173,7 +173,7 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--accent); 
 .row .sub.tsk.dev span { background: transparent; border: 1.5px dashed var(--accent); color: var(--accent-strong); }
 .row .sub.tsk.dev span.dn1 { opacity: .6; }
 .cal .dr.dv { color: var(--accent-strong); font-weight: 700; }
-.devln { padding: 7px 0; border-bottom: 1px solid var(--line); } .devln:last-of-type { border-bottom: 0; } .devln small { display: block; color: var(--muted, #777); margin-top: 2px; } .devln .ok { color: var(--accent-strong); font-weight: 700; }
+.devln { padding: 7px 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; } .devln:last-of-type { border-bottom: 0; } .devln small { display: block; color: var(--muted, #777); margin-top: 2px; } .devln .ok { color: var(--accent-strong); font-weight: 700; }
 .row .sub.late { color: var(--warn-ink); }
 .wmsg { width: 100%; height: 46px; margin-top: 10px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 700; font-size: 15px; }
 .wwho { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1014,6 +1014,38 @@ const nextWork = s => { let n = addDays(s, 1); while (new Date(dms(n)).getUTCDay
 /* הלו"ז של פיתוח הטעמים (אריאל, 27/12): מגיע מהשרת כהעתק לקריאה בלבד (D.dev), ומוצג בתוך תכנון הייצור. עורכים אותו בדשבורד פיתוח הטעמים. */
 const devOf = date => ((D.dev && D.dev.items) || []).filter(x => x.date === date);
 const devLine = x => x.flavor + " · " + x.kind + (x.done ? " ✓" : "");
+const devEdit = () => owner() && !!(D.dev && D.dev.edit);
+/* חלון קטן לשורה אחת בלו"ז של פיתוח הטעמים (ח28ג). נשמר בשרת פיתוח הטעמים דרך שרת הייצור, וחוזרים לחלון היום. */
+let openDev = null;
+function showDev(id, date) {
+  const x = id ? ((D.dev && D.dev.items) || []).find(i => i.id === id) : null;
+  if (id && !x) return toast("השורה הזאת כבר לא קיימת. מרעננים.", true);
+  openDev = { id: id || "", back: date };
+  const fl = (D.dev.flavors || []).slice(), kinds = D.dev.kinds || ["פיתוח", "טעימה", "קאטר", "אחר"];
+  $("sheet").innerHTML = `
+  <div class="hd"><div><h3>${x ? "עריכת פיתוח טעמים" : "פיתוח טעמים חדש"}</h3><small>נשמר בלו״ז של דשבורד פיתוח הטעמים</small></div><button class="x" id="xBtn" aria-label="סגור">✕</button></div>
+  <div class="card">
+    <label class="f"><span>תאריך</span><input id="dvDate" type="date" value="${esc(x ? x.date : date)}"></label>
+    <label class="f" style="margin-top:10px"><span>טעם</span><input id="dvFlavor" list="dvList" maxlength="30" value="${esc(x ? x.flavor : "")}" placeholder="בוחרים מהרשימה או כותבים" autocomplete="off"></label>
+    <datalist id="dvList">${fl.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+    <label class="f" style="margin-top:10px"><span>מה עושים</span><select id="dvKind">${opt(kinds, x ? x.kind : kinds[0])}</select></label>
+    <label class="f" style="margin-top:10px"><span>הערה</span><textarea id="dvNote" maxlength="300">${esc(x ? x.note : "")}</textarea></label>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600"><input id="dvDone" type="checkbox" style="width:22px;height:22px" ${x && x.done ? "checked" : ""}> בוצע</label>
+  </div>
+  <div class="btns">${x ? '<button class="btn del" id="dvDel">מחק</button>' : ""}<button class="btn" id="cancelBtn">ביטול</button><button class="btn primary" id="dvSave">שמור</button></div>`;
+  $("sheet").scrollTop = 0;
+}
+function saveDev(remove) {
+  const was = openDev, p = remove ? { id: was.id, remove: true } : { id: was.id, date: $("dvDate").value, flavor: $("dvFlavor").value.replace(/\s+/g, " ").trim(), kind: $("dvKind").value, note: $("dvNote").value.trim(), done: $("dvDone").checked };
+  if (!remove && !p.date) return toast("בוחרים תאריך.", true);
+  if (!remove && !p.flavor) return toast("בוחרים טעם.", true);
+  document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = true); sync("שומר…");
+  Backend.call("devSave", p).then(r => {
+    adopt(r);
+    const d = remove ? was.back : p.date; pWeek = wkStart(d); pMonth = d.slice(0, 7); renderPlan();
+    toast((remove ? "נמחק מהלו״ז של פיתוח הטעמים" : "נשמר בלו״ז של פיתוח הטעמים") + " ✓"); openDev = null; showPlan("day", d);
+  }).catch(e => { sync("לא נשמר", true); toast(e.message, true); document.querySelectorAll("#sheet .btn").forEach(b => b.disabled = false); });
+}
 function renderPlan() {
   renderPacking();
   const P = D.plan, today = todayStr();
@@ -1145,8 +1177,9 @@ function planHtml() {
     <div class="tot" id="pTot"></div>
   </div>
   ${isDay ? `<div class="card"><h4>צוות ומשימות נוספות</h4><div id="pWork">${workHtml()}</div></div>` : ""}
-  ${isDay && devOf(openPlan.date).length ? `<div class="card"><h4>פיתוח טעמים ביום הזה</h4>${devOf(openPlan.date).map(x => `<div class="devln"><b>${esc(x.flavor)}</b> · ${esc(x.kind)}${x.done ? ' · <span class="ok">בוצע ✓</span>' : ""}${x.note ? `<small>${esc(x.note)}</small>` : ""}</div>`).join("")}
-    <div class="why" style="margin-top:6px">מהלו״ז של דשבורד פיתוח הטעמים${D.dev.at ? ", עודכן " + esc(D.dev.at) : ""}. עורכים אותו שם.</div></div>` : ""}
+  ${isDay && (devOf(openPlan.date).length || devEdit()) ? `<div class="card"><h4>פיתוח טעמים ביום הזה</h4>${devOf(openPlan.date).map(x => `<div class="devln"><div><b>${esc(x.flavor)}</b> · ${esc(x.kind)}${x.done ? ' · <span class="ok">בוצע ✓</span>' : ""}${x.note ? `<small>${esc(x.note)}</small>` : ""}</div>${devEdit() ? `<button class="q" data-dev="${esc(x.id)}" aria-label="עריכת ${esc(x.flavor)}">עריכה</button>` : ""}</div>`).join("") || '<div class="why">אין פיתוח טעמים ביום הזה.</div>'}
+    ${devEdit() ? '<div class="addln" style="margin-top:8px"><button data-dev="">+ הוסף פיתוח טעמים ליום הזה</button></div>' : ""}
+    <div class="why" style="margin-top:6px">זה הלו״ז של דשבורד פיתוח הטעמים${D.dev && D.dev.at ? ", עודכן " + esc(D.dev.at) : ""}. ${devEdit() ? "שינוי כאן נשמר גם שם." : "עורכים אותו שם."}</div></div>` : ""}
   ${isDay ? `<div class="card"><h4>מה יוצר בפועל</h4>
     ${field("pActualIn", "יחידות שיצאו בפועל", row && row.actual != null ? row.actual : "", "n", 'inputmode="numeric" placeholder="ממלאים אחרי הייצור" ' + ro)}
     <div class="why" id="pGap"></div>
@@ -1939,7 +1972,7 @@ function recheck(force) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (owner() || dayOld())) recheck(true); });
 
-function close() { openMsg = null; PW = null; openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
+function close() { openDev = null; openMsg = null; PW = null; openLab = null; open = null; openRec = null; openDel = null; openPlan = null; openCnt = null; E = null; $("scrim").hidden = true; }
 function dirtyCheck() { if (open && open !== "new" && owner()) $("saveBtn").disabled = !Object.keys(collect(cur())).length; }
 
 function save() {
@@ -2034,6 +2067,12 @@ $("labBar").addEventListener("click", e => { const b = e.target.closest("[data-l
 $("scrim").addEventListener("click", e => { if (e.target === $("scrim")) close(); });
 $("sheet").addEventListener("click", e => {
   const id = e.target.id, t = e.target;
+  if (openDev) {                       // שורה בלו"ז של פיתוח הטעמים: ביטול מחזיר לחלון היום
+    if (id === "xBtn" || id === "cancelBtn") { const d = openDev.back; openDev = null; return showPlan("day", d); }
+    if (id === "dvSave") return saveDev(false);
+    if (id === "dvDel") { if (t.classList.contains("sure")) return saveDev(true); t.classList.add("sure"); t.textContent = "למחוק? לחיצה נוספת"; }
+    return;
+  }
   if (id === "xBtn" || id === "cancelBtn") return close();
   if (openMsg) { if (id === "wkCopy") copyWeekImg(); else if (id === "wkText") copyText(openMsg); else if (id === "wkPrint") printWeek(); return; }
   if (openLab) {
@@ -2047,6 +2086,10 @@ $("sheet").addEventListener("click", e => {
     return;
   }
   if (openPlan) {
+    if (t.dataset.dev != null) {
+      if (owner() && $("saveBtn") && !$("saveBtn").disabled) return toast("יש שינויים שלא נשמרו ביום הזה. שומרים קודם.", true);
+      return showDev(t.dataset.dev, openPlan.date);
+    }
     if (t.dataset.ww != null) { workSync(); const i = PW.who.indexOf(t.dataset.ww); if (i >= 0) { PW.who.splice(i, 1); delete PW.h[t.dataset.ww]; } else { PW.h[t.dataset.ww] = Object.assign({}, PW.who.length ? hoursOf(PW, PW.who[PW.who.length - 1]) : lastHours()); PW.who.push(t.dataset.ww); PW.who.sort((a, b) => (D.workers || []).indexOf(a) - (D.workers || []).indexOf(b)); } workDraw(); }
     else if (id === "tAdd") { workSync(); PW.tasks.push({ k: Object.keys(D.taskKinds)[0], d: "" }); workDraw(); const el = document.querySelector('[data-td="' + (PW.tasks.length - 1) + '"]'); if (el) el.focus(); }
     else if (t.dataset.trm != null) { workSync(); PW.tasks.splice(+t.dataset.trm, 1); workDraw(); }
