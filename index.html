@@ -40,21 +40,26 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 14px 150px; }
 
 /* בחירת טעם */
 .flavors { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 6px; }
-.fcols { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; align-items: start; }
+.fcols { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr; gap: 8px; align-items: start; }
 .fcol { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 8px; min-width: 0; }
 .fcol h4 { margin: 0 2px 8px; font-size: 14px; font-weight: 800; color: var(--accent); display: flex; gap: 6px; align-items: baseline; }
 .fcol h4 small { font-weight: 700; color: var(--muted); font-size: 12.5px; }
-.fcol.meh h4 { color: #8a6d16; } .fcol.no h4 { color: var(--muted); }
+.fcol.meh h4 { color: #8a6d16; } .fcol.no h4 { color: var(--muted); } .fcol.out h4 { color: #b13943; } .fcol.big h4 { color: #22783f; }
 .fcol .flavors { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 0; }
 .fcol .flavors button { height: auto; min-height: 40px; padding: 7px 10px; border-radius: 12px; white-space: normal; text-align: start; line-height: 1.25; font-size: 15px; overflow-wrap: anywhere; }
 .fcol.no .flavors button:not([aria-pressed="true"]) { color: var(--muted); background: var(--surface-2); }
 .fcol .empty { color: var(--muted); font-size: 13px; padding: 4px 2px; }
 .verdict { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 10px 2px 0; font-size: 14px; color: var(--muted); font-weight: 700; }
+.verdict .ren { border-style: dashed; border-color: var(--accent-mid); color: var(--accent); margin-inline-end: 6px; }
 .verdict button { height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 14px; }
 .verdict button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .verdict button[data-v="meh"][aria-pressed="true"] { background: #e4c679; border-color: #e4c679; color: #3a3f3b; }
+.verdict button[data-v="big"][aria-pressed="true"] { background: #22783f; border-color: #22783f; }
+.verdict button[data-v="out"][aria-pressed="true"] { background: #b13943; border-color: #b13943; }
 .verdict button[data-v="no"][aria-pressed="true"] { background: #7a7a7a; border-color: #7a7a7a; }
-@media (max-width: 420px) { .fcols { grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; } .fcol { padding: 6px; } .fcol .flavors button { font-size: 14px; padding: 6px 8px; } }
+/* בטלפון: "בפיתוח" בצד, והאחרות אחת מתחת לשנייה לידו */
+@media (max-width: 640px) { .fcols { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; } .fcol.dev { grid-row: 1 / span 4; } }
+@media (max-width: 420px) { .fcols { gap: 6px; } .fcol { padding: 6px; } .fcol .flavors button { font-size: 14px; padding: 6px 8px; } }
 .flavors::-webkit-scrollbar { display: none; }
 .flavors button { flex: none; height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; white-space: nowrap; }
 .flavors button.newf { border-style: dashed; border-color: var(--accent-mid); color: var(--accent); font-weight: 700; }
@@ -265,10 +270,12 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
   <div class="label">על איזה טעם עובדים?</div>
   <div class="fcols" id="flavors">
     <div class="fcol dev"><h4>בפיתוח <small id="cnt-dev"></small></h4><div class="flavors" id="fl-dev"></div></div>
+    <div class="fcol big"><h4>מוכנים לייצור גדול <small id="cnt-big"></small></h4><div class="flavors" id="fl-big"></div></div>
     <div class="fcol meh"><h4>טובים, לא מספיק <small id="cnt-meh"></small></h4><div class="flavors" id="fl-meh"></div></div>
     <div class="fcol no"><h4>לא <small id="cnt-no"></small></h4><div class="flavors" id="fl-no"></div></div>
+    <div class="fcol out"><h4>שוקל להוציא מהתפריט <small id="cnt-out"></small></h4><div class="flavors" id="fl-out"></div></div>
   </div>
-  <div class="verdict" id="verdict"><span id="verdictName"></span><button type="button" data-v="">בפיתוח</button><button type="button" data-v="meh">טוב, לא מספיק</button><button type="button" data-v="no">לא</button></div>
+  <div class="verdict" id="verdict"><span id="verdictName"></span><button type="button" class="ren" id="renBtn" hidden>✎ שינוי שם</button><button type="button" data-v="">בפיתוח</button><button type="button" data-v="big">מוכן לייצור גדול</button><button type="button" data-v="meh">טוב, לא מספיק</button><button type="button" data-v="no">לא</button><button type="button" data-v="out">שוקל להוציא</button></div>
   <button type="button" class="sched" id="schedBtn"></button>
 
   <div class="label" id="verLabel">שלוש גרסאות. לוחצים על גרסה כדי לראות ולשנות אותה</div>
@@ -340,7 +347,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "057f523fbdcf";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "84615f7689c3";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -381,6 +388,7 @@ function push(name) {
   Backend.call("saveFlavor", { name, state, rev: f.rev, history: hist.map(h => ({ hid: h.hid, round: h.round, stage: h.stage || "dev", at: h.at, winner: h.winner, versions: h.versions, concl: h.concl || "" })) })
     .then(r => {
       busy[name] = false; failed = false;
+      if (r.name && r.name !== name) { moveName(name, r.name); toast("השם שונה ל-" + r.name); name = r.name; }   // שונה ממכשיר אחר
       if (r.conflict) {
         S.flavors[name] = adopt(r.flavor); synced[name] = lastSnap[name] = JSON.stringify(stateOf(S.flavors[name]));
         if (S.flavor === name) { S.version = Math.min(S.version, S.flavors[name].versions.length - 1); closeSheet(); render(); }
@@ -392,6 +400,17 @@ function push(name) {
       showSync();
     })
     .catch(e => { busy[name] = false; failed = true; showSync(); toast(e.message); schedule(name, 8000); });
+}
+/* מעביר טעם לשם חדש בכל מה שהמסך זוכר לפי שם, ושומר על מקומו ברשימה */
+function moveName(from, to) {
+  const f = S.flavors[from]; if (!f || from === to) return;
+  clearTimeout(timers[from]); delete timers[from];
+  const all = {}; for (const n of Object.keys(S.flavors)) if (n !== to) all[n === from ? to : n] = S.flavors[n];
+  S.flavors = all;
+  for (const o of [synced, busy, undo, lastSnap, lastAt]) { if (from in o) o[to] = o[from]; else delete o[to]; delete o[from]; }
+  (S.plan || []).forEach(x => { if (x.flavor === from) x.flavor = to; });
+  if (S.flavor === from) S.flavor = to;
+  save(); if (VIEW === "plan") renderPlan(); else if ($("scrim").hidden) render();
 }
 function schedule(name, ms) { clearTimeout(timers[name]); timers[name] = setTimeout(() => push(name), ms); showSync(); }
 function adopt(f) { f.history = (f.history || []).map(h => ({ ...h, saved: true })); return f; }
@@ -473,7 +492,7 @@ function render() {
     };
   }
   $("unitG").textContent = SEED.unit;
-  const cols = { "": $("fl-dev"), meh: $("fl-meh"), no: $("fl-no") }, cnt = { "": 0, meh: 0, no: 0 };
+  const cols = { "": $("fl-dev"), meh: $("fl-meh"), no: $("fl-no"), out: $("fl-out"), big: $("fl-big") }, cnt = { "": 0, big: 0, meh: 0, no: 0, out: 0 };
   Object.values(cols).forEach(c => c.innerHTML = "");
   for (const name of Object.keys(S.flavors)) {
     const b = document.createElement("button"); b.textContent = name; b.setAttribute("aria-pressed", name === S.flavor);
@@ -483,12 +502,12 @@ function render() {
     cols[vd].append(b); cnt[vd]++;
   }
   const nb = document.createElement("button"); nb.textContent = "+ טעם חדש"; nb.className = "newf"; nb.onclick = newFlavor; cols[""].append(nb);
-  for (const [k, id] of [["", "dev"], ["meh", "meh"], ["no", "no"]]) {
+  for (const [k, id] of [["", "dev"], ["meh", "meh"], ["no", "no"], ["out", "out"], ["big", "big"]]) {
     $("cnt-" + id).textContent = cnt[k] ? "(" + cnt[k] + ")" : "";
-    if (!cnt[k] && k) cols[k].innerHTML = '<div class="empty">' + (k === "meh" ? "מסמנים טעם שטעמנו ולא מספיק טוב" : "מסמנים טעם שלא יצא טוב") + "</div>";
+    if (!cnt[k] && k) cols[k].innerHTML = '<div class="empty">' + (k === "meh" ? "מסמנים טעם שטעמנו ולא מספיק טוב" : k === "big" ? "מסמנים טעם שמוכן לכמות גדולה" : k === "out" ? "מסמנים שייק שבתפריט ואולי ייצא" : "מסמנים טעם שלא יצא טוב") + "</div>";
   }
-  $("verdictName").textContent = S.flavor + ":";
-  [...$("verdict").querySelectorAll("button")].forEach(x => x.setAttribute("aria-pressed", x.dataset.v === (f.verdict || "")));
+  $("verdictName").textContent = S.flavor + ":"; $("renBtn").hidden = !(ME && ME.role === "owner");
+  [...$("verdict").querySelectorAll("[data-v]")].forEach(x => x.setAttribute("aria-pressed", x.dataset.v === (f.verdict || "")));
   $("versions").innerHTML = "";
   f.versions.forEach((x, i) => {
     const b = document.createElement("button"); b.setAttribute("aria-pressed", i === S.version); if (f.winner === i) b.className = "win";
@@ -584,7 +603,7 @@ $("verdict").onclick = e => {
   const b = e.target.closest("[data-v]"); if (!b) return;
   const f = cur(), v = b.dataset.v; if ((f.verdict || "") === v) return;
   f.verdict = v; save(); render();
-  toast(S.flavor + (v === "meh" ? " עבר ל\"טובים, לא מספיק\"" : v === "no" ? " עבר ל\"לא\"" : " חזר לפיתוח") + ". אפשר לבטל ב-↶");
+  toast(S.flavor + (v === "meh" ? " עבר ל\"טובים, לא מספיק\"" : v === "no" ? " עבר ל\"לא\"" : v === "big" ? " עבר ל\"מוכנים לייצור גדול\"" : v === "out" ? " עבר ל\"שוקל להוציא מהתפריט\"" : " חזר לפיתוח") + ". אפשר לבטל ב-↶");
 };
 
 $("histBtn").onclick = () => {
@@ -712,6 +731,38 @@ function newFlavor() {
   start("מתכון ריק", []);
   for (const [n, f] of Object.entries(S.flavors)) start("העתק מ" + n, (f.versions[f.winner == null ? 0 : f.winner]).ing);
 }
+
+/* שינוי שם (בעלים בלבד). קודם נשמר מה שעוד לא נשמר, ובזמן השינוי השמירה האוטומטית של הטעם מחכה (busy). */
+$("renBtn").onclick = () => {
+  const n = S.flavor;
+  openSheet(`<h3>שינוי שם</h3><input class="search" id="rName" maxlength="30" aria-label="השם החדש" value="${esc(n)}">
+    <div class="hint" style="margin-bottom:10px">המתכונים, ההיסטוריה והלו״ז עוברים לשם החדש. השם במערכת הייצור לא משתנה.</div>
+    <div class="row-btns"><button type="button" class="btn primary" id="rOk">שמירה</button><button type="button" class="btn" id="no">ביטול</button></div>`);
+  const i = $("rName"), b = $("rOk"); i.focus(); i.select();
+  $("no").onclick = closeSheet;
+  i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); b.click(); } };
+  b.onclick = async () => {
+    const to = i.value.replace(/\s+/g, " ").trim();
+    if (!to) { toast("חסר שם לטעם"); i.focus(); return; }
+    if (to === n) { closeSheet(); return; }
+    if (S.flavors[to]) { toast("כבר יש טעם בשם הזה"); return; }
+    b.disabled = i.disabled = true; b.textContent = "משנה…";
+    let mine = false;
+    try {
+      await settled(n);
+      busy[n] = mine = true;
+      const r = await Backend.call("renameFlavor", { name: n, to });
+      busy[n] = false;
+      if (b.isConnected) closeSheet();
+      moveName(n, r.name); S.plan = r.plan; if (VIEW === "plan") renderPlan(); else render();
+      showSync(); toast("השם שונה ל-" + r.name);
+    } catch (e) {
+      if (mine) { busy[n] = false; if (dirty(n)) schedule(n, 300); }
+      showSync(); toast(e.message);
+      if (b.isConnected) { b.disabled = i.disabled = false; b.textContent = "שמירה"; }
+    }
+  };
+};
 
 /* מחיקת טעם (בעלים בלבד): לחיצה ראשונה מבקשת אישור, השנייה מוחקת. בגיליון הטעם נשאר, מסומן "נמחק". */
 $("delBtn").onclick = () => {
