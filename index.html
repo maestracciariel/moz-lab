@@ -371,7 +371,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 </section>
 
 <section id="useMain" hidden>
-  <div class="pseg" id="uSeg"><button type="button" data-u="menu">בתפריט</button><button type="button" data-u="dev">בפיתוח</button><button type="button" data-u="all">הכול</button></div>
+  <div class="pseg" id="uSeg"><button type="button" data-u="all">הכול</button><button type="button" data-u="dev">בפיתוח</button><button type="button" data-u="big">מוכנים לייצור גדול</button></div>
   <div class="hint" id="uInfo"></div>
   <div class="label">בכמה שייקים נמצא כל חומר גלם? לוחצים כדי לראות באילו</div>
   <input class="search" id="uQ" placeholder="חיפוש חומר גלם">
@@ -398,7 +398,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "df8e14cd86d3";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "9bb30c2b8479";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -1127,42 +1127,20 @@ function setView(v) {
   $("labMain").hidden = VIEW !== "lab"; $("planMain").hidden = VIEW !== "plan"; $("useMain").hidden = VIEW !== "use";
   [...$("vtabs").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.view === VIEW));
   try { const ui = JSON.parse(localStorage.getItem(UIKEY)) || {}; ui.view = VIEW; localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) {}
-  if (VIEW === "plan") renderPlan(); else if (VIEW === "use") openUse(); else render();
+  if (VIEW === "plan") renderPlan(); else if (VIEW === "use") renderUse(); else render();
   window.scrollTo(0, 0);
 }
 
 /* שימוש בחומרי גלם (אריאל, 31/12): לראות שלא חוזרים יותר מדי על אותו חומר ושהטעמים לא דומים מדי.
-   "בתפריט" = המתכונים הפעילים במערכת הייצור (prodInfo, קריאה בלבד, לבעלים). "בפיתוח" = הטעמים כאן.
-   לא נספר מה שסומן "טוב, לא מספיק", "לא" או "שוקל להוציא" (אריאל, 31/12), גם אם השייק עצמו בתפריט. */
-let UMODE = "", UPROD = null, UERR = "", UBUSY = false;
+   נספרים רק הטעמים שמופיעים כאן ב"בפיתוח" או ב"מוכנים לייצור גדול". מתכוני מערכת הייצור לא נכנסים: שם נשארים שמות ישנים של טעמים ששמם שונה כאן. */
+let UMODE = "all";
 const SAMEISH = .6;   // מאיזו חפיפה זוג נחשב דומה
-function openUse() {
-  if (!UMODE) UMODE = ME.role === "owner" ? "menu" : "dev";
-  if (ME.role === "owner" && !UBUSY) {   // בכל כניסה מביאים שוב, ובינתיים מוצג מה שכבר יש
-    UBUSY = true; UERR = "";
-    Backend.call("prodInfo").then(d => { learnProd(d); UPROD = d; }).catch(e => { UERR = e.message; }).then(() => { UBUSY = false; if (VIEW === "use") renderUse(); });
-  }
-  renderUse();
-}
-const skipped = f => ["meh", "no", "out"].includes(f.verdict), isSame = (r, n, f) => (f.prod && f.prod.id === r.id) || normN(r.name) === normN(n);
-/* השייקים שבתפריט: אלה שנספרים, ואלה שיצאו מהחישוב בגלל הסימון של הטעם כאן */
-function useMenu() {
-  const all = UPROD ? UPROD.recipes.filter(r => r.status === "active") : [], bad = Object.entries(S.flavors).filter(([, f]) => skipped(f)), off = r => bad.some(([n, f]) => isSame(r, n, f));
-  return { on: all.filter(r => !off(r)), off: all.filter(off) };
-}
 function useShakes(mode) {
-  const out = [], menu = mode !== "dev" ? useMenu().on : [], names = {}, map = {};
-  if (UPROD) UPROD.materials.forEach(m => names[normN(m)] = m);
-  for (const f of Object.values(S.flavors)) if (f.prod) Object.assign(map, f.prod.map);
-  const add = (name, where, lines) => {   // אותו חומר פעמיים במתכון נספר פעם אחת, והאחוזים מסתכמים
-    const p = {}, t = lines.reduce((a, l) => a + l.p, 0); if (!t) return;
-    lines.forEach(l => { if (l.p > 0) p[l.m] = (p[l.m] || 0) + l.p / t; }); out.push({ name, where, p });
-  };
-  menu.forEach(r => add(r.name, "menu", r.lines));
-  if (mode !== "menu") for (const [n, f] of Object.entries(S.flavors)) {
-    if (skipped(f) || menu.some(r => isSame(r, n, f))) continue;   // כבר נספר בתפריט
-    const v = [f.versions[f.winner == null ? 0 : f.winner], ...f.versions].find(x => x && total(x));
-    if (v) add(n, "dev", v.ing.map(i => ({ m: map[i.name] || names[normN(i.name)] || i.name, p: i.g })));
+  const out = [];
+  for (const [name, f] of Object.entries(S.flavors)) {
+    const where = f.verdict || "dev"; if (where !== "dev" && where !== "big" || mode !== "all" && where !== mode) continue;
+    const v = [f.versions[f.winner == null ? 0 : f.winner], ...f.versions].find(x => x && total(x)); if (!v) continue;
+    const t = total(v); out.push({ name, where, p: Object.fromEntries(v.ing.filter(i => i.g > 0).map(i => [i.name, i.g / t])) });
   }
   return out;
 }
@@ -1182,17 +1160,14 @@ function usePairs(list) {
   return out.sort((x, y) => y.p - x.p);
 }
 function renderUse() {
-  const owner = ME.role === "owner", wait = owner && !UPROD && UMODE !== "dev";
-  [...$("uSeg").children].forEach(b => { b.hidden = !owner; b.setAttribute("aria-pressed", b.dataset.u === UMODE); });
-  const list = wait ? [] : useShakes(UMODE), N = list.length, stats = useStats(list), q = $("uQ").value.trim(), k = list.filter(s => s.where === "menu").length, off = UMODE === "dev" ? [] : useMenu().off.map(r => r.name);
-  $("uInfo").textContent = wait ? (UERR || "מביא את המתכונים ממערכת הייצור…")
-    : (UMODE === "menu" ? N + " שייקים פעילים במערכת הייצור." : UMODE === "dev" ? N + " טעמים בפיתוח." : N + " שייקים: " + k + " בתפריט ועוד " + (N - k) + " בפיתוח.")
-      + " לא נספרים: \"טובים, לא מספיק\", \"לא\" ו\"שוקל להוציא\"" + (off.length ? ". מהתפריט ירדו: " + off.join(", ") : "") + "." + (UMODE === "menu" ? "" : " בטעם עם כמה גרסאות נספרת הגרסה שנבחרה, ואם לא נבחרה, גרסה א.") + (UERR && UPROD ? " הייצור לא ענה עכשיו, מוצג מה שנטען קודם." : "");
+  [...$("uSeg").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.u === UMODE));
+  const list = useShakes(UMODE), N = list.length, stats = useStats(list), q = $("uQ").value.trim(), big = list.filter(s => s.where === "big").length;
+  $("uInfo").textContent = (UMODE === "all" ? N + " שייקים: " + (N - big) + " בפיתוח ו-" + big + " מוכנים לייצור גדול." : N + " שייקים.") + " בטעם עם כמה גרסאות נספרת הגרסה שנבחרה, ואם לא נבחרה, גרסה א.";
   const open = new Set([...$("uList").querySelectorAll("details[open]")].map(x => x.dataset.m)), show = stats.filter(x => x.name.includes(q));
   $("uList").innerHTML = show.map(x => `<details class="us" data-m="${esc(x.name)}"${open.has(x.name) ? " open" : ""}><summary><b>${esc(x.name)}</b><span class="n">${x.in.length} <small>מתוך ${N} · ${fmt(x.in.length / N * 100)}%</small></span>
     <span class="bar"><i style="width:${(x.in.length / N * 100).toFixed(1)}%"></i></span><span class="d">בממוצע ${pc(x.avg)} מהשייק${x.main ? " · החומר העיקרי ב-" + x.main : ""}</span></summary>
-    <div class="in">${x.in.map(s => `<div class="li"><span>${esc(s.name)}${s.where === "dev" && UMODE === "all" ? " <em>בפיתוח</em>" : ""}</span><strong>${pc(s.p)}</strong>${s.where === "dev" ? `<button type="button" data-go="${esc(s.name)}">למתכון</button>` : ""}</div>`).join("")}</div></details>`).join("")
-    || `<div class="hint">${wait ? "…" : q ? "אין שייק עם חומר גלם כזה." : "אין עדיין שייקים להציג."}</div>`;
+    <div class="in">${x.in.map(s => `<div class="li"><span>${esc(s.name)}${s.where === "big" && UMODE === "all" ? " <em>מוכן לייצור גדול</em>" : ""}</span><strong>${pc(s.p)}</strong><button type="button" data-go="${esc(s.name)}">למתכון</button></div>`).join("")}</div></details>`).join("")
+    || `<div class="hint">${q ? "אין שייק עם חומר גלם כזה." : "אין עדיין שייקים להציג."}</div>`;
   const all = usePairs(list), near = all.filter(x => x.p >= SAMEISH), top = near.length ? near.slice(0, 12) : all.slice(0, 3);
   $("uPairs").innerHTML = (N > 1 ? `<div class="hint" style="margin:0 0 6px">${near.length ? (near.length === 1 ? "זוג אחד" : near.length + " זוגות") + " עם 60% ומעלה חומר זהה" + (near.length > 12 ? ". מוצגים 12 הראשונים." : ".") : "אין זוג עם 60% ומעלה חומר זהה. אלה הכי קרובים:"} החישוב לפי משקל, בלי מים. לוחצים כדי לראות מה משותף.</div>` : "")
     + top.map(x => `<details class="us"><summary><b>${esc(x.a)} ↔ ${esc(x.b)}</b><span class="n">${fmt(x.p * 100)}%</span><span class="bar"><i style="width:${(x.p * 100).toFixed(1)}%"></i></span></summary>
