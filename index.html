@@ -255,6 +255,24 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .cmpr tr.up td:last-child { color: #22783f; font-weight: 800; } .cmpr tr.down td:last-child, .cmpr tr.gone td { color: #b13943; font-weight: 800; }
 .sheet .fixm { border: 1.5px solid var(--gold); background: #fff8e3; border-radius: 12px; padding: 4px 12px 12px; margin-top: 12px; }
 .btn.sure { background: #b13943; color: #fff; }
+/* שימוש בחומרי גלם: בכמה שייקים כל חומר, ואילו שייקים דומים */
+#useMain { max-width: 640px; margin: 0 auto; padding: 12px 14px 60px; }
+#useMain .search { width: 100%; height: 48px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; background: #fff; box-sizing: border-box; }
+.us { border-bottom: 1px solid var(--line); }
+.us:last-child { border-bottom: 0; }
+.us summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 11px 0; cursor: pointer; list-style: none; }
+.us summary::-webkit-details-marker { display: none; }
+.us b { font-size: 17px; overflow-wrap: anywhere; }
+.us .n { font-weight: 800; font-size: 18px; color: var(--accent-strong); white-space: nowrap; }
+.us .n small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.us .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.us .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.us .d { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.us .in { padding: 0 0 12px; }
+.us .li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 15px; background: var(--surface-2); border-radius: 10px; margin-top: 4px; }
+.us .li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.us .li em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.us .li button { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--accent); font-size: 13px; font-weight: 700; }
 /* הכנה בפועל: מה שמנו, מה הוספנו, ומה האחוז עכשיו */
 .made h3 { margin: 0; font-size: 19px; color: var(--accent-strong); }
 .made .mr { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -285,7 +303,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
   <button class="hbtn" id="pricesBtn">מחירון</button>
   <div class="round" id="round"></div>
 </header>
-<nav class="vtabs" id="vtabs"><button type="button" data-view="lab" aria-pressed="true">מתכונים</button><button type="button" data-view="plan" aria-pressed="false">לו״ז</button></nav>
+<nav class="vtabs" id="vtabs"><button type="button" data-view="lab" aria-pressed="true">מתכונים</button><button type="button" data-view="plan" aria-pressed="false">לו״ז</button><button type="button" data-view="use" aria-pressed="false">חומרי גלם</button></nav>
 <main id="labMain">
   <div class="label">על איזה טעם עובדים?</div>
   <div class="fcols" id="flavors">
@@ -352,6 +370,16 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
   <div class="card prog" id="pProg"></div>
 </section>
 
+<section id="useMain" hidden>
+  <div class="pseg" id="uSeg"><button type="button" data-u="menu">בתפריט</button><button type="button" data-u="dev">בפיתוח</button><button type="button" data-u="all">הכול</button></div>
+  <div class="hint" id="uInfo"></div>
+  <div class="label">בכמה שייקים נמצא כל חומר גלם? לוחצים כדי לראות באילו</div>
+  <input class="search" id="uQ" placeholder="חיפוש חומר גלם">
+  <div class="card" id="uList" style="margin-top:10px"></div>
+  <div class="label">השייקים הכי דומים זה לזה</div>
+  <div class="card" id="uPairs"></div>
+</section>
+
 <div class="sum"><div class="in">
   <div><div class="k">סה״כ בקערה</div><div class="v"><span id="sumG"></span> <small id="sumUnit">גרם</small></div><div class="s" id="sumGs"></div></div>
   <div><div class="k">עלות חומרי גלם ליח׳</div><div class="v"><span id="sumCost"></span> <small>₪</small></div><div class="s" id="sumCs"></div></div>
@@ -370,7 +398,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "0f403ba192cc";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "cfc7e70008ec";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -1094,14 +1122,77 @@ const late = it => !it.done && it.date < todayS();
 const planOn = d => (S.plan || []).filter(it => it.date === d).sort((a, b) => a.flavor.localeCompare(b.flavor, "he"));
 
 function setView(v) {
-  VIEW = v === "plan" ? "plan" : "lab";
-  document.body.classList.toggle("plan", VIEW === "plan");
-  $("labMain").hidden = VIEW === "plan"; $("planMain").hidden = VIEW !== "plan";
+  VIEW = v === "plan" || v === "use" ? v : "lab";
+  document.body.classList.toggle("plan", VIEW !== "lab");
+  $("labMain").hidden = VIEW !== "lab"; $("planMain").hidden = VIEW !== "plan"; $("useMain").hidden = VIEW !== "use";
   [...$("vtabs").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.view === VIEW));
   try { const ui = JSON.parse(localStorage.getItem(UIKEY)) || {}; ui.view = VIEW; localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) {}
-  if (VIEW === "plan") renderPlan(); else render();
+  if (VIEW === "plan") renderPlan(); else if (VIEW === "use") openUse(); else render();
   window.scrollTo(0, 0);
 }
+
+/* שימוש בחומרי גלם (אריאל, 31/12): לראות שלא חוזרים יותר מדי על אותו חומר ושהטעמים לא דומים מדי.
+   "בתפריט" = המתכונים הפעילים במערכת הייצור (prodInfo, קריאה בלבד, לבעלים). "בפיתוח" = הטעמים כאן, חוץ ממה שסומן "לא". */
+let UMODE = "", UPROD = null, UERR = "", UBUSY = false;
+const SAMEISH = .6;   // מאיזו חפיפה זוג נחשב דומה
+function openUse() {
+  if (!UMODE) UMODE = ME.role === "owner" ? "menu" : "dev";
+  if (ME.role === "owner" && !UBUSY) {   // בכל כניסה מביאים שוב, ובינתיים מוצג מה שכבר יש
+    UBUSY = true; UERR = "";
+    Backend.call("prodInfo").then(d => { learnProd(d); UPROD = d; }).catch(e => { UERR = e.message; }).then(() => { UBUSY = false; if (VIEW === "use") renderUse(); });
+  }
+  renderUse();
+}
+function useShakes(mode) {
+  const out = [], menu = mode !== "dev" && UPROD ? UPROD.recipes.filter(r => r.status === "active") : [], names = {}, map = {};
+  if (UPROD) UPROD.materials.forEach(m => names[normN(m)] = m);
+  for (const f of Object.values(S.flavors)) if (f.prod) Object.assign(map, f.prod.map);
+  const add = (name, where, lines) => {   // אותו חומר פעמיים במתכון נספר פעם אחת, והאחוזים מסתכמים
+    const p = {}, t = lines.reduce((a, l) => a + l.p, 0); if (!t) return;
+    lines.forEach(l => { if (l.p > 0) p[l.m] = (p[l.m] || 0) + l.p / t; }); out.push({ name, where, p });
+  };
+  menu.forEach(r => add(r.name, "menu", r.lines));
+  if (mode !== "menu") for (const [n, f] of Object.entries(S.flavors)) {
+    if (f.verdict === "no" || menu.some(r => (f.prod && f.prod.id === r.id) || normN(r.name) === normN(n))) continue;   // כבר נספר בתפריט
+    const v = [f.versions[f.winner == null ? 0 : f.winner], ...f.versions].find(x => x && total(x));
+    if (v) add(n, "dev", v.ing.map(i => ({ m: map[i.name] || names[normN(i.name)] || i.name, p: i.g })));
+  }
+  return out;
+}
+function useStats(list) {
+  const m = {};
+  list.forEach(s => { const top = Math.max(...Object.entries(s.p).filter(([n]) => n !== "מים").map(x => x[1]));   // מים לא נחשבים חומר עיקרי
+    for (const [n, p] of Object.entries(s.p)) { const x = m[n] = m[n] || { name: n, in: [], main: 0 }; x.in.push({ name: s.name, where: s.where, p }); if (p === top && n !== "מים") x.main++; } });
+  return Object.values(m).map(x => ({ ...x, in: x.in.sort((a, b) => b.p - a.p), avg: x.in.reduce((a, y) => a + y.p, 0) / x.in.length })).sort((a, b) => b.in.length - a.in.length || b.avg - a.avg);
+}
+/* חפיפה = כמה מהמשקל זהה בשני השייקים (הנמוך מבין שני האחוזים, לכל חומר), בלי מים שלא נותנים טעם */
+function usePairs(list) {
+  const dry = list.map(s => { const e = Object.entries(s.p).filter(([n]) => n !== "מים"), t = e.reduce((a, x) => a + x[1], 0); return { name: s.name, p: Object.fromEntries(e.map(([n, p]) => [n, p / t])), ok: t > 0 }; }).filter(s => s.ok), out = [];
+  dry.forEach((a, i) => dry.slice(i + 1).forEach(b => {
+    const both = Object.keys(a.p).filter(n => n in b.p).map(n => ({ n, a: a.p[n], b: b.p[n], p: Math.min(a.p[n], b.p[n]) })).sort((x, y) => y.p - x.p);
+    out.push({ a: a.name, b: b.name, p: both.reduce((s, x) => s + x.p, 0), both });
+  }));
+  return out.sort((x, y) => y.p - x.p);
+}
+function renderUse() {
+  const owner = ME.role === "owner", wait = owner && !UPROD && UMODE !== "dev";
+  [...$("uSeg").children].forEach(b => { b.hidden = !owner; b.setAttribute("aria-pressed", b.dataset.u === UMODE); });
+  const list = wait ? [] : useShakes(UMODE), N = list.length, stats = useStats(list), q = $("uQ").value.trim(), k = list.filter(s => s.where === "menu").length;
+  $("uInfo").textContent = wait ? (UERR || "מביא את המתכונים ממערכת הייצור…")
+    : (UMODE === "menu" ? N + " שייקים פעילים במערכת הייצור." : UMODE === "dev" ? N + " טעמים בפיתוח, בלי אלה שסומנו \"לא\"." : N + " שייקים: " + k + " בתפריט ועוד " + (N - k) + " בפיתוח.") + (UMODE === "menu" ? "" : " בטעם עם כמה גרסאות נספרת הגרסה שנבחרה, ואם לא נבחרה, גרסה א.") + (UERR && UPROD ? " הייצור לא ענה עכשיו, מוצג מה שנטען קודם." : "");
+  const open = new Set([...$("uList").querySelectorAll("details[open]")].map(x => x.dataset.m)), show = stats.filter(x => x.name.includes(q));
+  $("uList").innerHTML = show.map(x => `<details class="us" data-m="${esc(x.name)}"${open.has(x.name) ? " open" : ""}><summary><b>${esc(x.name)}</b><span class="n">${x.in.length} <small>מתוך ${N} · ${fmt(x.in.length / N * 100)}%</small></span>
+    <span class="bar"><i style="width:${(x.in.length / N * 100).toFixed(1)}%"></i></span><span class="d">בממוצע ${pc(x.avg)} מהשייק${x.main ? " · החומר העיקרי ב-" + x.main : ""}</span></summary>
+    <div class="in">${x.in.map(s => `<div class="li"><span>${esc(s.name)}${s.where === "dev" && UMODE === "all" ? " <em>בפיתוח</em>" : ""}</span><strong>${pc(s.p)}</strong>${s.where === "dev" ? `<button type="button" data-go="${esc(s.name)}">למתכון</button>` : ""}</div>`).join("")}</div></details>`).join("")
+    || `<div class="hint">${wait ? "…" : q ? "אין שייק עם חומר גלם כזה." : "אין עדיין שייקים להציג."}</div>`;
+  const all = usePairs(list), near = all.filter(x => x.p >= SAMEISH), top = near.length ? near.slice(0, 12) : all.slice(0, 3);
+  $("uPairs").innerHTML = (N > 1 ? `<div class="hint" style="margin:0 0 6px">${near.length ? (near.length === 1 ? "זוג אחד" : near.length + " זוגות") + " עם 60% ומעלה חומר זהה" + (near.length > 12 ? ". מוצגים 12 הראשונים." : ".") : "אין זוג עם 60% ומעלה חומר זהה. אלה הכי קרובים:"} החישוב לפי משקל, בלי מים. לוחצים כדי לראות מה משותף.</div>` : "")
+    + top.map(x => `<details class="us"><summary><b>${esc(x.a)} ↔ ${esc(x.b)}</b><span class="n">${fmt(x.p * 100)}%</span><span class="bar"><i style="width:${(x.p * 100).toFixed(1)}%"></i></span></summary>
+    <div class="in">${x.both.map(y => `<div class="li"><span>${esc(y.n)}</span><strong>${pc(y.a)} ↔ ${pc(y.b)}</strong></div>`).join("") || '<div class="hint">אין חומר משותף.</div>'}</div></details>`).join("") || (N > 1 ? "" : '<div class="hint">צריך לפחות שני שייקים.</div>');
+}
+$("uSeg").onclick = e => { const b = e.target.closest("[data-u]"); if (b) { UMODE = b.dataset.u; renderUse(); } };
+$("uQ").oninput = renderUse;
+$("uList").onclick = e => { const b = e.target.closest("[data-go]"); if (b) openRecipe(b.dataset.go); };
 $("vtabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b && S) setView(b.dataset.view); };
 
 /* מהלו"ז ישר לעבודה על המתכון של הטעם */
@@ -1287,7 +1378,7 @@ function take(d) {
   S = { materials: d.materials, flavors: d.flavors, plan: d.plan || [], flavor: d.flavors[keep.flavor] ? keep.flavor : names[0], version: 0 };
   S.version = Math.min(keep.version || 0, cur().versions.length - 1);
   render(); showSync(); checkProd();
-  if (VIEW === "plan" || ui.view === "plan") setView("plan");
+  const vw = VIEW !== "lab" ? VIEW : ui.view; if (vw === "plan" || vw === "use") setView(vw);
 }
 function reload(quiet) {
   return Backend.call("load").then(take).catch(e => { if (!quiet) document.querySelector("main").innerHTML = '<div class="card">' + e.message.replace(/[<&]/g, "") + '</div>'; });
