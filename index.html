@@ -255,6 +255,26 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
 .cmpr tr.up td:last-child { color: #22783f; font-weight: 800; } .cmpr tr.down td:last-child, .cmpr tr.gone td { color: #b13943; font-weight: 800; }
 .sheet .fixm { border: 1.5px solid var(--gold); background: #fff8e3; border-radius: 12px; padding: 4px 12px 12px; margin-top: 12px; }
 .btn.sure { background: #b13943; color: #fff; }
+/* הכנה בפועל: מה שמנו, מה הוספנו, ומה האחוז עכשיו */
+.made h3 { margin: 0; font-size: 19px; color: var(--accent-strong); }
+.made .mr { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.made .mr b { font-size: 17px; overflow-wrap: anywhere; }
+.made .mr .was { grid-column: 1; color: var(--muted); font-size: 13px; }
+.made .mr .now { grid-column: 2; grid-row: 1 / span 2; text-align: center; font-weight: 800; font-size: 19px; }
+.made .mr .now small { display: block; font-weight: 700; font-size: 13.5px; color: var(--muted); }
+.made .mr.up .now { color: #1b5e20; } .made .mr.down .now { color: #b71c1c; }
+.made .mr button { grid-column: 3; grid-row: 1 / span 2; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent-strong); font-size: 24px; font-weight: 700; }
+.made .madd { width: 100%; height: 54px; margin-top: 12px; font-size: 17px; flex: none; }
+.made .ml { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.made .ml > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.made .ml small { display: block; color: var(--muted); font-size: 13px; }
+.made .ml button { flex: none; height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.made .ml button.sure { background: #b13943; border-color: #b13943; color: #fff; }
+.mamt { display: flex; gap: 8px; align-items: center; }
+.mamt input { flex: 1; min-width: 0; height: 56px; text-align: center; border: 1.5px solid var(--line); border-radius: 12px; font-size: 24px; font-weight: 800; direction: ltr; background: #fff; }
+.mamt button { width: 72px; height: 56px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 800; }
+.mamt button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mlive { min-height: 24px; margin: 10px 2px; font-weight: 700; color: var(--accent-strong); }
 </style>
 </head>
 <body>
@@ -285,7 +305,10 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
     <div class="st-t" id="stageTitle"></div>
     <div class="hint" id="stageText"></div>
     <div class="row-btns" id="stageBtns"></div>
+    <button type="button" class="add" id="madeStart">🥣 מתחילים הכנה, ורושמים מה מוסיפים</button>
   </div>
+
+  <div class="card made" id="madeCard" hidden></div>
 
   <div class="card" id="nickCard">
     <div class="nick"><textarea id="nick" maxlength="120" rows="2" placeholder="מה מיוחד בגרסה? למשל: יותר אסאי ותות, פחות מנגו" aria-label="שם הגרסה"></textarea></div>
@@ -300,7 +323,7 @@ body.plan .sum, body.plan #undoBtn, body.plan #round { display: none !important;
     <div class="hint">נשמר לבד. כשבוחרים "★ זו הכי טעימה" וממשיכים, הטעימות והמסקנה נשמרות בהיסטוריה של הסבב.</div>
   </div>
 
-  <div class="card">
+  <div class="card" id="cupsCard">
     <div class="batch">
       <div class="grow">כמה יח׳ מכינים?<div class="hint" style="margin:0" id="unitHint">יח׳ = <span id="unitG"></span> גרם</div><div class="bigw" id="bigW" hidden></div></div>
       <div class="step"><button id="cupMinus" aria-label="פחות">−</button><output id="cups"></output><button id="cupPlus" aria-label="יותר">+</button></div>
@@ -347,7 +370,7 @@ const $ = id => document.getElementById(id);
 let SEED = { unit: 245, cutter: 70 }, ME = { name: "", role: "cook" };
 let S;   // S = { flavor, version, materials: [{name, price}], flavors: {name: {rev, round, cups, stage, winner, versions:[{nick, note, ing:[{name,g,u}]}], history:[]}} }
 
-const BUILD = "84615f7689c3";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
+const BUILD = "0f403ba192cc";   // רק בדף הסטטי: טביעת אצבע של הגרסה, לעדכון עצמי
 const API = "https://script.google.com/macros/s/AKfycbyiC8mBYcu0h13ClGiptRCsH3JsYVSpQGnno0F8I7d6xoQ0P3UR6XINXFAtt3KM5trN/exec";   // רק בדף הסטטי (dist/site): כתובת הפריסה של Apps Script
 /* השרת, שלוש צורות:
    1. תצוגה מקומית: שרת מדומה שמריץ את אותה לוגיקה (server/core.js).
@@ -370,7 +393,7 @@ const Backend = window.MockBackend || (API ? {
     .api(BOOT.k, action, payload))
 });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-const stateOf = f => ({ round: f.round, cups: f.cups, stage: f.stage || "dev", winner: f.winner == null ? null : f.winner, doneAt: f.doneAt || "", versions: f.versions, concl: f.concl || "", verdict: f.verdict || "" });
+const stateOf = f => ({ round: f.round, cups: f.cups, stage: f.stage || "dev", winner: f.winner == null ? null : f.winner, doneAt: f.doneAt || "", versions: f.versions, concl: f.concl || "", verdict: f.verdict || "", made: f.made || null });
 const synced = {}, timers = {}, busy = {};
 let failed = false;
 function showSync() {
@@ -390,9 +413,12 @@ function push(name) {
       busy[name] = false; failed = false;
       if (r.name && r.name !== name) { moveName(name, r.name); toast("השם שונה ל-" + r.name); name = r.name; }   // שונה ממכשיר אחר
       if (r.conflict) {
-        S.flavors[name] = adopt(r.flavor); synced[name] = lastSnap[name] = JSON.stringify(stateOf(S.flavors[name]));
+        const mine = newAdds(f, synced[name]), now = S.flavors[name] = adopt(r.flavor); synced[name] = JSON.stringify(stateOf(now));
+        // שניים רושמים תוספות לאותה הכנה: מצרפים את מה שנרשם כאן ועוד לא נשמר, במקום לאבד אותו
+        const kept = !!(mine.length && now.made && now.made.id === f.made.id); if (kept) { now.made.adds.push(...mine); schedule(name, 300); }
+        lastSnap[name] = JSON.stringify(stateOf(now));   // אחרי המיזוג, כדי ש"בטל" לא יוריד תוספת
         if (S.flavor === name) { S.version = Math.min(S.version, S.flavors[name].versions.length - 1); closeSheet(); render(); }
-        toast("מישהו אחר שינה את " + name + ". נטען המצב העדכני");
+        toast(kept ? "עוד מישהו רושם את ההכנה הזאת. התוספות של שניכם נשמרו" : "מישהו אחר שינה את " + name + ". נטען המצב העדכני");
       } else {
         f.rev = r.rev; synced[name] = snap; hist.forEach(h => h.saved = true);
         if (dirty(name)) schedule(name, 300);
@@ -442,7 +468,7 @@ function showUndo() { $("undoBtn").disabled = !S || !(undo[S.flavor] || []).leng
 $("undoBtn").onclick = () => {
   const n = S.flavor, st = (undo[n] || []).pop(); if (!st) return;
   const f = cur(), s = JSON.parse(st);
-  Object.assign(f, { round: s.round, cups: s.cups, stage: s.stage, winner: s.winner, doneAt: s.doneAt, versions: s.versions, concl: s.concl || "", verdict: s.verdict || "" });
+  Object.assign(f, { round: s.round, cups: s.cups, stage: s.stage, winner: s.winner, doneAt: s.doneAt, versions: s.versions, concl: s.concl || "", verdict: s.verdict || "", made: s.made || null });
   lastSnap[n] = st; lastAt[n] = 0;
   S.version = Math.min(S.version, f.versions.length - 1);
   closeSheet(); save(); render(); toast("השינוי האחרון בוטל");
@@ -491,6 +517,10 @@ function render() {
       f.stage = "dev"; f.round++; f.winner = null; f.cups = 1; S.version = 0; save(); render(); toast("חזרנו לשיפור, סבב " + f.round);
     };
   }
+  // הכנה פתוחה מחליפה את רשימת הכמויות, כדי שלא ישנו את המתכון עצמו באמצע
+  const made = !dev && f.made;
+  $("madeCard").hidden = !made; $("cupsCard").hidden = $("ingCard").hidden = $("stageBtns").hidden = $("madeStart").hidden = !!made;
+  if (made) $("stageText").textContent = "הכנה פתוחה. המתכון לא משתנה עד ששומרים.";
   $("unitG").textContent = SEED.unit;
   const cols = { "": $("fl-dev"), meh: $("fl-meh"), no: $("fl-no"), out: $("fl-out"), big: $("fl-big") }, cnt = { "": 0, big: 0, meh: 0, no: 0, out: 0 };
   Object.values(cols).forEach(c => c.innerHTML = "");
@@ -586,6 +616,133 @@ function render() {
   if (c.missing.length) notes.push("בלי מחיר: " + c.missing.join(", ") + " (העלות חסרה)");
   $("sumNote").hidden = !notes.length; $("sumNote").textContent = notes.join(" · ");
   $("winBtn").textContent = f.winner === S.version ? "ממשיכים מהגרסה הזאת ←" : "★ זו הכי טעימה";
+  if (made) renderMade(f);
+}
+
+/* הכנה בפועל (אריאל, 31/12): מוסיפים תוך כדי הכנה, והאחוזים של כל החומרים מחושבים מחדש מתוך השלם החדש.
+   f.made = { id, at, cups, start: [{name, g}], adds: [{id, name, g, t, by, note}] }, בגרמים לכל הקערה. */
+const MADELOG = "הכנה בפועל, ";
+const w3 = g => g >= 1000 ? +(g / 1000).toFixed(3) + " ק״ג" : +g.toFixed(1) + " גרם";
+const pc = x => fmt(x * 100, 1) + "%";
+function madeMix(m, extra) {
+  const rows = m.start.map(i => ({ name: i.name, start: i.g, g: i.g }));
+  for (const a of extra ? [...m.adds, extra] : m.adds) {
+    let r = rows.find(x => x.name === a.name); if (!r) rows.push(r = { name: a.name, start: 0, g: 0 });
+    r.g += a.g;
+  }
+  const t = rows.reduce((s, r) => s + r.g, 0);
+  rows.forEach(r => r.p = t ? r.g / t : 0);
+  return { rows, t, units: t / SEED.unit, ing: rows.filter(r => r.g > 0).map(r => ({ name: r.name, g: Math.round(r.p * SEED.unit * 1000) / 1000 })) };
+}
+function newAdds(f, snap) {
+  if (!f.made) return [];
+  let old = null; try { old = JSON.parse(snap).made; } catch (e) {}
+  const ids = old && old.id === f.made.id ? old.adds.map(a => a.id) : [];
+  return f.made.adds.filter(a => !ids.includes(a.id));
+}
+const nowS = () => todayS() + " " + new Date().toTimeString().slice(0, 5);
+const sure = (b, t, fn) => { if (b.classList.contains("sure")) return fn(); const was = b.textContent; b.classList.add("sure"); b.textContent = t; setTimeout(() => { if (b.isConnected) { b.classList.remove("sure"); b.textContent = was; } }, 4000); };
+$("madeStart").onclick = () => {
+  const f = cur(), v = f.versions[0]; if (!total(v)) { toast("אין חומרי גלם במתכון"); return; }
+  f.made = { id: uid(), at: nowS(), cups: f.cups, start: v.ing.filter(i => i.g > 0).map(i => ({ name: i.name, g: Math.round(i.g * f.cups * 1000) / 1000 })), adds: [] };
+  save(); render(); $("madeCard").scrollIntoView({ block: "start" });
+};
+function renderMade(f) {
+  const m = f.made, x = madeMix(m), base = f.versions[0], bt = total(base), c = cost({ ing: x.ing }), box = $("madeCard");
+  const was = n => (base.ing.find(i => i.name === n) || { g: 0 }).g / (bt || 1);
+  box.innerHTML = `<h3>הכנה בפועל</h3><div class="hint">התחלנו ב-${heDay(m.at)} ${esc(m.at.slice(11))} עם ${m.cups} יח׳. לוחצים + ליד מה שמוסיפים, והאחוזים מתעדכנים.</div><div id="mRows"></div>
+    <button type="button" class="btn primary madd" id="mAdd">+ הוספתי חומר גלם</button><button type="button" class="add" id="mStart">✎ שקלנו אחרת בהתחלה</button>
+    <div class="label">מה הוספנו</div><div id="mLog"></div>
+    <div class="row-btns"><button type="button" class="btn gold" id="mSave">✓ זה הטעם, לשמור כמתכון</button></div>
+    <div class="row-btns"><button type="button" class="btn danger" id="mStop">ביטול ההכנה</button></div>`;
+  x.rows.forEach(r => {
+    const p0 = was(r.name), d = r.p - p0, el = document.createElement("div");
+    el.className = "mr" + (Math.abs(d) < .0005 ? "" : d > 0 ? " up" : " down");
+    el.innerHTML = `<b>${esc(r.name)}</b><div class="was">${p0 ? "במתכון " + pc(p0) : "לא היה במתכון"}${r.g > r.start && r.start ? " · התחלנו עם " + w3(r.start) : ""}</div><div class="now">${pc(r.p)}<small>${w3(r.g)}</small></div><button type="button" aria-label="הוספתי ${esc(r.name)}">+</button>`;
+    el.querySelector("button").onclick = () => madeAdd(r.name);
+    $("mRows").append(el);
+  });
+  $("mLog").innerHTML = m.adds.length ? "" : '<div class="hint">עוד לא נרשמה תוספת.</div>';
+  m.adds.forEach(a => {
+    const el = document.createElement("div"); el.className = "ml";
+    el.innerHTML = `<div><b>${esc(a.name)} +${w3(a.g)}</b><small>${esc([a.t.slice(11), a.by, a.note].filter(Boolean).join(" · "))}</small></div><button type="button">הסר</button>`;
+    const b = el.querySelector("button"); b.onclick = () => sure(b, "בטוח? הסר", () => { m.adds = m.adds.filter(y => y.id !== a.id); save(); render(); });
+    $("mLog").append(el);
+  });
+  $("mAdd").onclick = () => madeAdd("");
+  $("mStart").onclick = madeStartFix;
+  $("mStop").onclick = () => sure($("mStop"), "בטוח? התוספות שנרשמו יימחקו", () => { f.made = null; save(); render(); toast("ההכנה בוטלה. המתכון לא השתנה, ואפשר להחזיר ב-↶"); });
+  $("mSave").onclick = () => madeSave(f);
+  $("sumG").textContent = x.t >= 1000 ? fmt(x.t / 1000, 2) : gfmt(+x.t.toFixed(1)); $("sumUnit").textContent = x.t >= 1000 ? "ק״ג" : "גרם";
+  $("sumCost").textContent = fmt(c.c, 2);
+  $("sumGs").textContent = "יוצא בערך " + Math.floor(x.units + 1e-6) + " יח׳"; $("sumCs").textContent = "לפי המתכון: " + fmt(cost(base).full, 2) + " ₪";
+  $("sumNote").hidden = !c.missing.length; $("sumNote").textContent = "בלי מחיר: " + c.missing.join(", ") + " (העלות חסרה)";
+}
+/* רישום תוספת. name ריק = קודם בוחרים חומר */
+function madeAdd(name) {
+  const f = cur(), m = f.made;
+  if (!name) {
+    openSheet('<h3>מה הוספתם?</h3><input class="search" id="q" placeholder="חיפוש"><div class="pick" id="pick"></div><button type="button" class="add" id="mNew" hidden></button>');
+    const inMix = madeMix(m).rows.map(r => r.name), all = [...inMix, ...mats().map(x => x.name).filter(n => !inMix.includes(n))];
+    const draw = () => {
+      const q = $("q").value.trim().replace(/\s+/g, " "); $("pick").innerHTML = "";
+      all.filter(n => n.includes(q)).forEach(n => { const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.onclick = () => madeAdd(n); $("pick").append(b); });
+      $("mNew").hidden = !q || all.includes(q); $("mNew").textContent = "+ חומר גלם חדש: " + q;
+    };
+    $("mNew").onclick = () => {
+      const n = $("q").value.trim().replace(/\s+/g, " ").slice(0, 30); $("mNew").disabled = true;
+      Backend.call("addMaterial", { name: n, price: null }).then(r => { S.materials = r.materials; madeAdd(n); }).catch(e => { if ($("mNew")) $("mNew").disabled = false; toast(e.message); });
+    };
+    $("q").maxLength = 30; $("q").oninput = draw; draw(); return;
+  }
+  const before = madeMix(m).rows.find(r => r.name === name) || { g: 0, p: 0 }; let kg = before.g >= 1000;
+  openSheet(`<h3>הוספתי ${esc(name)}</h3><div class="hint" style="margin:-4px 0 10px">רק מה שהוספתם עכשיו, לא הסה״כ.</div>
+    <div class="mamt"><input id="mG" inputmode="decimal" aria-label="כמה הוספתם"><button type="button" id="mUg">גרם</button><button type="button" id="mUk">ק״ג</button></div>
+    <div class="mlive" id="mLive"></div><input class="search" id="mNote" maxlength="200" placeholder="הערה, לא חובה. למשל: עדיין חמוץ">
+    <div class="row-btns"><button type="button" class="btn primary" id="mOk">לרשום</button><button type="button" class="btn" id="mNo">ביטול</button></div>`);
+  const grams = () => Math.round((num($("mG").value) || 0) * (kg ? 1000 : 1) * 1000) / 1000;
+  const live = () => {
+    $("mUg").setAttribute("aria-pressed", !kg); $("mUk").setAttribute("aria-pressed", kg);
+    const g = grams(), r = g ? madeMix(m, { name, g }).rows.find(y => y.name === name) : null; $("mOk").disabled = !r;
+    $("mLive").textContent = r ? `${w3(before.g)} ← ${w3(r.g)} · ${pc(before.p)} ← ${pc(r.p)}` : "";
+  };
+  $("mUg").onclick = () => { kg = false; live(); }; $("mUk").onclick = () => { kg = true; live(); };
+  $("mG").oninput = live; $("mNo").onclick = closeSheet; live(); $("mG").focus();
+  $("mOk").onclick = () => {
+    const g = grams(), note = $("mNote").value.trim(); if (!g) return;
+    if (m.adds.length >= 100) { toast("אפשר לרשום עד 100 תוספות בהכנה"); return; }
+    m.adds.push({ id: uid(), name, g, t: nowS(), by: ME.name, ...(note ? { note } : {}) });
+    closeSheet(); save(); render(); toast(name + " +" + w3(g) + " נרשם");
+  };
+}
+/* מה ששמנו בהתחלה לא היה בדיוק לפי המתכון */
+function madeStartFix() {
+  const m = cur().made;
+  openSheet('<h3>כמה שמנו בהתחלה</h3><div class="hint" style="margin:-4px 0 10px">לפני התוספות. בק״ג.</div><div id="mFix"></div><div class="row-btns"><button type="button" class="btn primary" id="mOk">שמירה</button><button type="button" class="btn" id="mNo">ביטול</button></div>');
+  const inputs = m.start.map(i => {
+    const row = document.createElement("label"); row.className = "prow"; row.innerHTML = "<span></span><input inputmode=\"decimal\"><small>ק״ג</small>";
+    row.querySelector("span").textContent = i.name; const inp = row.querySelector("input"); inp.value = +(i.g / 1000).toFixed(4); inp.onfocus = () => inp.select(); $("mFix").append(row); return inp;
+  });
+  $("mNo").onclick = closeSheet;
+  $("mOk").onclick = () => {
+    const vals = inputs.map(i => num(i.value)); if (vals.some(v => v == null)) { toast("יש שדה ריק או לא מספר. אם לא שמתם, כותבים 0"); return; }
+    if (!vals.some(v => v > 0)) { toast("כל הכמויות אפס"); return; }
+    m.start.forEach((i, k) => { if (+(i.g / 1000).toFixed(4) !== vals[k]) i.g = Math.round(vals[k] * 1e6) / 1000; }); closeSheet(); save(); render(); toast("כמויות ההתחלה עודכנו");
+  };
+}
+/* האחוזים בפועל הופכים למתכון, ליחידה של 245 גרם. המתכון הקודם ורשימת התוספות עוברים להיסטוריה */
+function madeSave(f) {
+  const m = f.made, x = madeMix(m), old = f.versions[0], bt = total(old) || 1;
+  const same = x.ing.length === old.ing.filter(i => i.g > 0).length && x.ing.every(i => Math.abs(i.g / SEED.unit - (old.ing.find(o => o.name === i.name) || { g: 0 }).g / bt) < 1e-5);
+  if (same) { toast("עוד לא נרשם שינוי מול המתכון"); return; }
+  const b = $("mSave");
+  sure(b, "בטוח? לשמור כמתכון", () => {
+    const fixed = m.start.filter(i => Math.abs(i.g - (old.ing.find(o => o.name === i.name) || { g: 0 }).g * m.cups) > .01).map(i => i.name + " " + w3(i.g));
+    const log = [MADELOG + heDay(m.at) + ", " + m.cups + " יח׳", ...(fixed.length ? ["שקלנו בהתחלה: " + fixed.join(", ")] : []), ...m.adds.map(a => `+ ${a.name} ${w3(a.g)}${a.note ? " (" + a.note + ")" : ""}`), "יצא " + w3(x.t)].join("\n");
+    f.history.push({ hid: uid(), at: todayS(), round: f.round, stage: f.stage, versions: [{ ...old, note: log + (old.note ? "\n" + old.note : "") }], concl: "" });
+    f.versions = [{ ...old, ing: x.ing.map(i => i.g * f.cups >= 1000 ? { ...i, u: "kg" } : i) }]; f.made = null; S.version = 0; lastAt[S.flavor] = 0;   // צעד נפרד ל"בטל", גם מיד אחרי תוספת
+    save(); render(); toast("נשמר כמתכון. הקודם בהיסטוריה");
+  });
 }
 
 function openSheet(html) { $("sheet").innerHTML = html; $("scrim").hidden = false; }
@@ -612,7 +769,7 @@ $("histBtn").onclick = () => {
   [...f.history].reverse().forEach(hr => {
     const box = document.createElement("div"); box.className = "hround";
     const title = document.createElement("b");
-    title.textContent = (hr.stage === "cutter" ? "קאטר (לא אושר)" : hr.stage === "done" ? "קאטר, הטעם עבר" : "סבב " + hr.round) + (hr.at ? " · " + hr.at.split("-").reverse().join("/") : "");
+    title.textContent = (((hr.versions[0] || {}).note || "").startsWith(MADELOG) ? "לפני התיקון בקאטר" : hr.stage === "cutter" ? "קאטר (לא אושר)" : hr.stage === "done" ? "קאטר, הטעם עבר" : "סבב " + hr.round) + (hr.at ? " · " + hr.at.split("-").reverse().join("/") : "");
     box.append(title);
     if (hr.concl) { const c = document.createElement("div"); c.className = "hc"; c.textContent = "מסקנה: " + hr.concl; box.append(c); }
     hr.versions.forEach((x, i) => {
@@ -621,7 +778,7 @@ $("histBtn").onclick = () => {
       d.querySelector("b").textContent = hr.versions.length > 1 ? "גרסה " + LETTERS[i] : "המתכון";
       d.querySelector("span").textContent = x.nick || "";
       d.querySelector("em").textContent = fmt(cost(x).c, 2) + " ₪ · " + gfmt(+total(x).toFixed(1)) + " גרם";
-      if (x.note) { const n = document.createElement("div"); n.className = "hn"; n.textContent = "טעימה: " + x.note; d.append(n); }
+      if (x.note) { const n = document.createElement("div"); n.className = "hn"; n.textContent = (x.note.startsWith(MADELOG) ? "" : "טעימה: ") + x.note; d.append(n); }
       const li = document.createElement("div"); li.className = "hi";
       x.ing.forEach((g, k) => { if (k) li.append(" · "); li.append(g.name + " "); const s = document.createElement("i"); s.textContent = gfmt(+g.g.toFixed(2)); li.append(s); });
       d.append(li);
@@ -832,7 +989,7 @@ function checkProd() {
   Backend.call("prodInfo").then(d => { learnProd(d); if (VIEW !== "plan") showProd(cur(), ver()); }).catch(() => {});
 }
 function showProd(f, v) {
-  const b = $("prodBtn"), p = f.prod; b.hidden = !(ME && ME.role === "owner"); b.disabled = !total(v);
+  const b = $("prodBtn"), p = f.prod; b.hidden = !(ME && ME.role === "owner") || !!f.made; b.disabled = !total(v);
   const st = !p ? "" : !p.req ? "ok" : (PRODST[p.req] || {}).state || "sent", same = p && sameMix(p.ing, v.ing);
   const send = "לשלוח את " + verName(f).replace(/^המתכון$/, "המתכון הזה") + " לאישור בייצור", on = p ? heDay(p.at) : "";
   let t = send, sub = "המתכון בייצור משתנה רק אחרי שמאשרים גם שם";
